@@ -1,0 +1,355 @@
+# Sources, evidence, references, source actions, content, customers
+
+Tool reference for ingested data and the evidence chain. Part of the `stella-mcp` skill; start with its `SKILL.md`.
+
+## Sources
+
+**get_sources(category?, media_type?)**
+Returns sources with: id, title, description, summary, media_type, category, connector_type, is_virtual, tag_names
+
+**create_source()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| title | Yes | str | Source title |
+| media_type | Yes | str | text, pdf, website, etc. |
+| description | No | str | Description |
+| summary | No | str | Summary |
+| url | No | str | Source URL |
+| category | No | str | SourceCategory name |
+| parent_slug | No | str | Parent source slug |
+| connector_type | No | str | Connector type name |
+| connector_config | No | dict | Connector configuration |
+| tag_names | No | list[str] | Create/link tags |
+
+**update_source(slug, ...)**
+All create_source params except `connector_type`. Supports `connector_config` for partial updates (merges with existing config).
+
+```python
+# Update source URL (connector_config merges with existing)
+update_source(
+    project_key="STE",
+    slug="STE-187",
+    connector_config={"url": "https://www.linkedin.com/posts/fahrmair_post-slug-activity-1234567890123456789-abcd"}
+)
+```
+
+**create_source_from_content(topic_content_id, category?, tag_names?, related_source_slugs?)**
+Creates a source from existing topic content (requires content to have a URL). Uses the `public_web` connector. Automatically processes `inspired_by` metadata from the content and links inspiration sources via `related_sources`.
+
+**delete_source(slug, force=False)**
+Set `force=True` to delete even with references.
+
+---
+
+## Evidence
+
+Evidence records link insights to specific quotes/references from sources. AI agents create evidence; users curate via the UI. The parent insight's `validation` score is **auto-computed** from evidence relevance scores.
+
+**Validation formula**: `validation = (avg(evidence.relevance_score) + 10) / 20` → 0.0 (all contradicting) to 1.0 (all supporting). Insights with no evidence have `validation = 0.0`.
+
+**create_evidence()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| project_key | Yes | str | Project identifier |
+| insight_slug | Yes | str | Parent insight slug (e.g., `STE-7`) |
+| title | Yes | str | Evidence title (claim being made) |
+| reasoning | Yes | str | How this evidence supports/contradicts the insight |
+| relevance_score | Yes | int | Strength: -10 (strongly contradicts) to +10 (strongly supports) |
+| references | No | list[dict] | Nested references (see below) |
+
+**Reference object** (each item in `references` list):
+| Field | Required | Type | Description |
+|-------|----------|------|-------------|
+| source_slug | Yes | str | Source containing this reference |
+| quote | Yes | str | Exact quote text from the source |
+| location_type | No | str | `character`, `timestamp`, `page`, `line`, `other` (default: `other`) |
+| text_location | No | str | Human-readable location (e.g., "page 4, paragraph 2") |
+| start_location | No | int | Precise start position |
+| end_location | No | int | Precise end position |
+| datapoint_id | No | int | Link to specific datapoint (e.g., individual app review) |
+
+Returns: `{ evidence_slug, insight_slug, reference_count, validation_score }`
+
+**create_evidence_bulk()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| project_key | Yes | str | Project identifier |
+| insight_slug | Yes | str | Parent insight slug |
+| evidence_items | Yes | list[dict] | Each item has: `title`, `reasoning`, `relevance_score`, `references` (same fields as `create_evidence`) |
+
+Returns: `{ evidence_created, total_references, validation_score }`
+
+Validation is recalculated **once** after all items are created (not per-item).
+
+**get_evidence()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| project_key | Yes | str | Project identifier |
+| insight_slug | Yes | str | Insight to get evidence for |
+
+Returns: List of evidence items with nested references.
+
+**Example - Adding evidence from app store reviews:**
+```python
+create_evidence_bulk(
+    project_key="STE",
+    insight_slug="STE-7",
+    evidence_items=[
+        {
+            "title": "Multiple users report difficulty completing initial setup",
+            "reasoning": "Three independent reviews describe confusion during onboarding, corroborating the insight",
+            "relevance_score": 8,
+            "references": [
+                {"source_slug": "STE-150", "quote": "I couldn't figure out how to set up my profile", "datapoint_id": 482},
+                {"source_slug": "STE-150", "quote": "The onboarding flow is way too complicated", "datapoint_id": 1203},
+                {"source_slug": "STE-150", "quote": "Gave up during setup, tried again next day", "datapoint_id": 2891},
+            ]
+        },
+        {
+            "title": "One user found setup straightforward after update",
+            "reasoning": "Contradicts the insight slightly - setup may have improved in recent version",
+            "relevance_score": -3,
+            "references": [
+                {"source_slug": "STE-150", "quote": "Setup was easy after the latest update", "datapoint_id": 3102},
+            ]
+        }
+    ]
+)
+```
+
+---
+
+## References
+
+References are general-purpose building blocks that point to specific locations in source content. They can be queried independently of evidence to support discovery workflows.
+
+**get_references()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| project_key | Yes | str | Project identifier |
+| source_slug | Yes | str | Source to list references for |
+
+Returns: List of references with quote, location, linked datapoint info, and which evidence items each reference belongs to.
+
+**get_unreferenced_datapoints()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| project_key | Yes | str | Project identifier |
+| source_slug | Yes | str | Source to check |
+| limit | No | int | Max results (default: 50, max: 500) |
+
+Returns: List of datapoints in the source that have no Reference pointing to them. Useful for finding unprocessed feedback (e.g., app reviews not yet used as evidence for any insight).
+
+**Example - Discovery workflow:**
+```python
+# Find which reviews haven't been used as evidence yet
+unprocessed = get_unreferenced_datapoints(project_key="STE", source_slug="STE-150", limit=20)
+
+# Check existing references for a source
+refs = get_references(project_key="STE", source_slug="STE-150")
+```
+
+---
+
+## Source Actions (Metrics)
+
+**get_source_actions(source_slug)**
+Returns available actions with field definitions:
+```json
+{
+  "source_slug": "STE-181",
+  "connector_type": "X (Manual)",
+  "actions": [{
+    "name": "add_data",
+    "label": "Add Data",
+    "fields": [
+      {"name": "recorded_at", "label": "Date", "type": "date"},
+      {"name": "impressions", "label": "Impressions", "type": "integer"}
+    ]
+  }]
+}
+```
+
+Actions may include an `agent_instructions` field with LLM-targeted usage guidance (auto-populated fields, side effects, constraints). Always read `agent_instructions` before calling `execute_source_action` — they contain critical context that varies by connector type.
+
+**execute_source_action(source_slug, action_name, data)**
+```python
+execute_source_action(
+    source_slug="STE-181",
+    action_name="add_data",
+    data={
+        "recorded_at": "2026-01-30",
+        "impressions": 1250,
+        "likes": 45
+    }
+)
+# Returns: {success: true, result: {created: 4}}
+```
+
+---
+
+## Content
+
+Content records store articles, posts, documents, and other ingested material. They can be linked to topics, customers, and promoted to sources.
+
+**create_content()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| title | Yes | str | Content title |
+| topic_id | No | int | Topic ID to link content to |
+| project_key | No | str | Project key (for scratchpad topic resolution) |
+| scratchpad_kind | No | str | Scratchpad convention (e.g., "social_media") |
+| platform | No | str | Platform hint for social scratchpad |
+| account_id | No | str | Account hint for social scratchpad |
+| url | No | str | Content URL |
+| is_published | No | bool | Publication state |
+| content_type | No | str | article, video, podcast, post, blog, paper, documentation |
+| description | No | str | Short description |
+| text | No | str | Full text content |
+| summary | No | str | 2-3 sentence summary |
+| insights | No | str | Key insights text (stored on TopicContentRelation) |
+| relevance | No | str | none, low, medium (default), high |
+| credibility | No | str | low, medium (default), high |
+| authors | No | str | Comma-separated author names |
+| keywords | No | str | Comma-separated keywords |
+| published_at | No | str | ISO date (YYYY-MM-DD) |
+| cover_image_url | No | str | Remote URL to download as cover image |
+| cover_image_base64 | No | str | Base64 encoded cover image |
+| cover_image_upload_id | No | str | Upload ID from `request_upload_url` |
+| cover_image_filename | No | str | Filename for base64 cover image |
+| image_url | No | str | URL to content image (distinct from cover_image) |
+| document_file_upload_id | No | str | Upload ID for PDF documents |
+| source_name | No | str | Name of content source/domain |
+| additional_topic_ids | No | list[int] | Additional topic IDs to link |
+| customer_slugs | No | list[str] | Customer slugs to link |
+| metadata | No | dict | Arbitrary metadata |
+| language_code | No | str | ISO 639-1 language code |
+| region_code | No | str | Region code |
+| relevance_field | No | str | Which field to set: prediction, estimate (default), actual |
+| agent_email | No | str | Agent email for attribution |
+
+**get_content(content_id, include_comments?, project_key?)**
+Returns full content record with text, topics, customers, and optional comment thread.
+
+**update_content(content_id, ...)**
+All create params (except topic_id/scratchpad) + `clear_cover_image`, `clear_document_file`, `add_customer_slugs`, `remove_customer_slugs`. Supports topic-level updates via `topic_id` + `relevance`/`insights`.
+
+**list_contents(project_key, ...)**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| project_key | Yes | str | Project key |
+| topic_id | No | int | Filter by topic |
+| customer_slug | No | str | Filter by customer |
+| scratchpad_kind | No | str | Filter by metadata.scratchpad_kind |
+| content_type | No | str | Filter by content type |
+| is_published | No | bool | Filter by publication state |
+| exclude_archived | No | bool | Exclude archived (default: false) |
+| exclude_promoted | No | bool | Exclude promoted to Source (default: false) |
+| has_comments | No | bool | Filter by comment presence |
+| agent_email | No | str | Filter by creator agent |
+| metadata_filter | No | dict | Dict of metadata conditions. `{"key": "val"}` exact match, `{"key__exists": bool}` presence check |
+| topic_filter | No | dict | Dict of topic-relation conditions. Fields: `relevance_prediction`, `relevance_estimate`, `relevance_actual`. `{"field__isnull": bool}` or `{"field": "High"}` |
+| search | No | str | Text search in title/description |
+| updated_after | No | str | Filter by updated timestamp (ISO 8601) |
+| limit | No | int | Max results (default 50, max 100) |
+| offset | No | int | Pagination offset |
+
+Returns: `{ total, limit, offset, items: [...] }`
+
+**get_content_adoption(project_key, content_ids?, agent_email?)**
+Returns direct promotion and inspired-by adoption metrics for content. Supports explicit `content_ids` lookup or aggregate agent attribution via `agent_email`. Returns `{ project_key, total, direct_promoted, inspiring_any, inspiring_promoted, effective_adoption, effective_rate, items }`, where each item includes `content_id`, `title`, `direct_source_slugs`, and downstream `inspired_children` with source/touchpoint slugs.
+
+**Unprocessed backlog (wiki agent):**
+`list_contents(project_key="STE", topic_filter={"relevance_actual__isnull": true})`
+
+**User-curated bookmarks only:**
+`list_contents(project_key="STE", metadata_filter={"_agent_email__exists": false}, exclude_archived=true, exclude_promoted=true)`
+
+**extract_content(url, topic_id?, project_key?, ...)**
+Extracts article content from a URL and stores it. Auto-links to bookmarks topic if no `topic_id` provided. Accepts `summary`, `insights`, `relevance`, `credibility`, `content_type`, `agent_email`.
+
+**archive_content(content_id, project_key)**
+Creates a ContentDisposition marking the content as archived.
+
+---
+
+## Customers
+
+**get_customers(project_key, customer_type?, status?, stage?, limit?, account_slug?)**
+Returns customers with: id (slug), name, display_name, email, phone, linkedin_url, title, company_name, company_url, persona_slug, stage, customer_type, status, tag_names, owner_email, account (`{slug, name, role}` or null). `account_slug` lists only that account's members.
+
+**create_customer()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| project_key | Yes | str | Project key |
+| name | No | str | Customer name |
+| email | No | str | Email address |
+| phone | No | str | Phone number |
+| linkedin_url | No | str | LinkedIn URL |
+| title | No | str | Job title |
+| company_name | No | str | Company name |
+| company_url | No | str | Company website URL |
+| anonymous_id | No | str | Anonymous identifier |
+| persona_slug | No | str | Persona slug to link |
+| stage | No | str | Interaction stage name |
+| origin_source_slug | No | str | Source slug for origin |
+| customer_type | No | str | Customer type name (default used) |
+| status | No | str | Status name (default used) |
+| description | No | str | Description |
+| tag_names | No | list[str] | Tag names |
+| additional_properties | No | dict | Arbitrary properties |
+| custom_fields | No | dict | Custom fields |
+
+Customer slugs use format `C-{number}` (e.g., `C-42`).
+
+**update_customer(project_key, slug, ...)**
+All create params. Partial updates supported.
+
+**delete_customer(project_key, slug)**
+
+**get_customer_activities(project_key, customer_slug, trace_id?, limit?)**
+Returns activity entries with: id, occurred_at, direction, channel, summary, content, trace_id, interaction_slug, touchpoint_slug
+
+**log_customer_activity()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| project_key | Yes | str | Project key |
+| customer_slug | Yes | str | Customer slug |
+| summary | Yes | str | Activity summary |
+| occurred_at | No | str | ISO datetime (defaults to now) |
+| direction | No | str | INBOUND or OUTBOUND (default) |
+| channel | No | str | Channel name |
+| content | No | str | Activity content |
+| interaction_slug | No | str | Interaction to link |
+| touchpoint_slug | No | str | Touchpoint to link |
+| trace_id | No | str | UUID trace ID |
+
+
+### Customer accounts
+
+An account groups customers of the project (the end users of the product the project is about), e.g. a company,
+a school or a billing account. It holds the customer-success state; usage, feedback and activities come from the
+members' existing data: analytics events whose `user_id` is the member's `anonymous_id` (or email), feedback whose
+sender matched the member, and the member's logged activities. Account slugs use `A-{number}`. A customer belongs
+to at most one account. Log manual touches with `log_customer_activity` on a member.
+
+**get_accounts(project_key, account_slug?, stage?, days=30, timeline_limit=20)**
+Returns `{total, accounts}`; each account: slug, name, external_id, stage, owner, start_date, next_review_date,
+last_touch, members (slug, name, role, last_seen, events, feedback, activities), success_plan (goals with
+verified_outcome and baseline; milestones with kind, title, status, due_date, achieved_on; milestones_achieved),
+usage (events, sessions, active_days, active_customers, active_customers_7d, last_seen, top_event_types,
+top_pages), feedback_count, activity_count and a newest-first timeline (`activity`, `feedback`, `usage` per
+member and day).
+
+**create_account(project_key, name, stage?, external_id?, owner_email?, start_date?, next_review_date?, description?, members?, goals?, milestones?, custom_fields?)**
+- stage: onboarding (default), adopting, value_realised, renewal_expansion, at_risk
+- members: `[{"customer_slug": "C-3", "role": "champion"}]`, role champion / economic_buyer / sponsor / user
+- goals: `[{"goal_slug": "LNG-12", "verified_outcome": true, "baseline": "0 courses finished"}]` (this project's goals)
+- milestones: `[{"kind": "first_data_imported", "title": "...", "due_date": "2026-12-15", "status": "planned"}]`,
+  kind first_data_imported / first_report_produced / active_users / first_metric_recorded / custom,
+  status planned / achieved / missed
+
+**update_account(project_key, account_slug, ...)**
+Same fields; `None` leaves a field unchanged. `members`, `goals`, `milestones` replace the stored list;
+`add_members` / `remove_member_slugs` change members; `milestone_updates` changes single milestones found by
+`id`, `kind` (not custom) or `title` (an `achieved_on` without `status` marks it achieved).

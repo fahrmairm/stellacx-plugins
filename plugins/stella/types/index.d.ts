@@ -1,0 +1,85 @@
+export type StellaProject = { key: string; name: string; organization: string }
+
+export type StellaWaiting = {
+  on: string
+  asked: string | null
+  input_request: { id: number; title: string; excerpt?: string | null } | null
+}
+
+export type StellaTask = {
+  slug: string
+  title: string
+  summary: string | null
+  status: string | null
+  status_title: string | null
+  status_type: number | null
+  activity: string | null
+  activity_status_label: string | null
+  priority: string
+  priority_value: number
+  assigned_to: string | null
+  url: string | null
+  pr_url: string | null
+  ci_status: string | null
+  waiting: StellaWaiting | null
+  description: string | null
+  claim_hint: string | null
+}
+
+export type StellaMessage = { id: number; sender: string | null; sender_type: string; content: string | null }
+
+export type StellaInputRequest = {
+  id: number
+  slug: string | null
+  title: string
+  message: string | null
+  request_type: string
+  status: string
+  messages: StellaMessage[]
+}
+
+export type WaitingItem = { task: StellaTask; requests: StellaInputRequest[] }
+
+export type StatusOption = { name: string; title: string }
+
+export type PaneView = 'tasks' | 'waiting' | 'new'
+
+export type LoadState = { isLoading: boolean; error: string | null; refreshedAt: number | null }
+
+export type CaptureDraft = { title: string; summary: string; priority: string; isMine: boolean }
+
+/** This install against the live marketplace (hooks/update.ts); nulls where nothing was checked. */
+export type PluginUpdate = {
+  configDir: string | null
+  marketplace: string | null
+  marketplaceUrl: string | null
+  installed: string | null
+  latest: string | null
+  isAutoUpdating: boolean
+  isAutoUpdateDeclined: boolean
+  isUpdated: boolean
+}
+
+declare module 'claude-code' {
+  interface PluginState {
+    'stella': {
+      project: string | null
+      isLinked: boolean
+      me: string | null
+      projects: Shaped<StellaProject[]>
+      tasks: Shaped<StellaTask[]>
+      waiting: Shaped<WaitingItem[]>
+      current: Shaped<StellaTask | null>
+      currentSlug: string | null
+      selected: string | null
+      detail: Shaped<StellaTask | null>
+      statuses: Shaped<StatusOption[]>
+      view: PaneView
+      load: LoadState
+      busy: string | null
+      drafts: Record<string, string>
+      capture: CaptureDraft
+      pluginUpdate: PluginUpdate
+    }
+  }
+}

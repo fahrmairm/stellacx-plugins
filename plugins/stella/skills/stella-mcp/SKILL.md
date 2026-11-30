@@ -1,0 +1,304 @@
+---
+name: stella-mcp
+description: This skill should be used when reading, creating or updating records in Stella through its MCP tools (goals, insights, journeys, touchpoints, sources, tasks, wiki and notes, artifacts, agents, administration), and when asked to work on, implement or fix a Stella task in code (e.g. "work on STE-123"; call claim_task first). Preferred over direct DB access for writes, especially for multi-model operations like touchpoints with sources and metrics. MCP tools replicate the UI's automatic setup logic programmatically.
+---
+
+# Stella MCP Tools
+
+This skill provides guidance for using stella's MCP (Model Context Protocol) tools to create and manage records. MCP tools are the **preferred method for all CRUD operations** as they replicate the UI's automatic setup logic.
+
+## When to Use This Skill
+
+Use this skill when you need to:
+- Create, read, update, or delete any stella entity
+- Manage goals, insights, opportunities, solutions, decisions
+- Manage personas, interactions, touchpoints, sources
+- Manage customers, content, notes, tasks, comments
+- Add metrics to sources (via connector actions)
+- Publish HTML artifacts to the project team (permissions, anchored comments, analytics) or as public links
+- Query analytics events or customer feedback
+- Manage agent profiles, runs, and agent-profile guardrails (screening of an agent's tool calls; not experiment metric guardrails)
+- Any write operation that the UI handles automatically
+
+## Design Philosophy
+
+**Invoke existing infrastructure, don't reinvent:**
+- Tools invoke the existing connector plugin architecture
+- Actions are connector-specific (different fields per connector)
+- All tools use slug-based identification (e.g., `STE-123`). Task tools name the task `slug`; `task_slug` and `task_key` are accepted as deprecated aliases of the same value (different values are refused)
+- Partial updates supported (only update provided fields)
+
+---
+
+## Read vs Write Tools
+
+The server has about 220 tools and mixes reads and writes in one list. Tell them apart before you call anything:
+
+- **Read tools** are named `get_*`, `list_*`, `search_*`, `query_*`, `resolve_*`, `compare_*` or `check_*`, plus `follow_task`. They need only the `mcp:read` scope, never change data and carry the MCP `readOnlyHint` annotation (Claude lists them as read-only tools).
+- **Write tools** are all the others (`create_*`, `update_*`, `delete_*`, `set_*`, `record_*`, `start_task`, `journal`, `publish_artifact`, ...). They need `mcp:write` and every call is logged under your credential. One exception to the name rule: `resolve_artifact_comment` writes. Tools that remove or retire data (`delete_*`, `archive_*`, `cancel_*`) also carry `destructiveHint`; on clients that support elicitation a person is asked to confirm them in the call, and a declined call returns `declined: true` with nothing changed.
+- **Admin tools** (`mcp:admin`) are titled "Admin:" and their description starts with "Admin tool"; they only show up for connections authorized with Full access.
+
+A safe read-only inventory of a project: `list_projects` → `get_project` → `get_goals` / `get_insights` / `get_opportunities` / `get_solutions` / `get_personas` / `get_interactions` / `get_touchpoints` / `get_metrics` / `get_tasks` → `list_notes` (project wiki, no `agent_email` needed) and `search_wiki` / `get_wiki_page`.
+
+In the lists below, read tools are in the Get column or marked *(read)*; everything else writes. Parameters and return shapes are in the reference files (see Reference files).
+
+---
+
+## Quick Reference: All MCP Tools (~220)
+
+### Core Business Entities
+
+| Entity | Get | Create | Update | Delete |
+|--------|-----|--------|--------|--------|
+| Goals | `get_goals` / `get_experiment_verdict` / `get_weekly_review` | `create_goal` | `update_goal` | `delete_goal` |
+| Metrics | `get_metrics` | `create_metric` / `record_metric_value` | `update_metric` | `delete_metric` |
+| Insights | `get_insights` | `create_insight` | `update_insight` | `delete_insight` |
+| Opportunities | `get_opportunities` | `create_opportunity` | `update_opportunity` | `delete_opportunity` |
+| Solutions | `get_solutions` / `get_solution` | `create_solution` | `update_solution` | `delete_solution` |
+| Personas | `get_personas` | `create_persona` | `update_persona` | `delete_persona` |
+| Interactions | `get_interactions` | `create_interaction` / `create_journey` / `add_interaction_steps` | `update_interaction` / `update_interactions_bulk` | `delete_interaction` |
+| Touchpoints | `get_touchpoints` | `create_touchpoint` / `create_touchpoints_bulk` / `add_touchpoint_image(s)` | `update_touchpoint` | `delete_touchpoint` |
+| Sources | `get_sources` / `get_source` | `create_source` | `update_source` | `delete_source` |
+| Evidence | `get_evidence` | `create_evidence` / `create_evidence_bulk` | — | — |
+| References | `get_references` / `get_unreferenced_datapoints` | — (via evidence) | — | — |
+| Customers | `get_customers` | `create_customer` | `update_customer` | `delete_customer` |
+| Customer accounts | `get_accounts` | `create_account` | `update_account` | — |
+| Decisions | `get_decisions` | `create_decision` | `update_decision` | — |
+| Content | `get_content` / `list_contents` / `get_content_adoption` | `create_content` | `update_content` | `archive_content` |
+| Notes | `get_note` / `list_notes` | `create_note` | `update_note` | `delete_note` |
+| Comments | `list_comments` | `create_comment` | `update_comment` | `delete_comment` |
+| Tasks | `get_tasks` / `get_task` / `get_task_history` / `follow_task` | `create_task` | `update_task` | `delete_task` |
+| Artifacts | `list_artifacts`, `get_artifact`, `get_artifact_comments` | `publish_artifact` | `publish_artifact` (artifact_id), `set_artifact_access`, `resolve_artifact_comment`, `create_artifact_public_link`, `revoke_artifact_public_link` | — (UI only) |
+| Boards (public links) | `get_shared_artifacts` | `create_shared_artifact` | `update_shared_artifact` | — |
+| Feedbacks | `get_feedbacks` | — | `update_feedback_status` | — |
+
+### Additional Entity Tools
+
+- `get_active_insights` *(read)* - Get insights for date range with formatted report
+- `get_customer_journey_steps` *(read)* - Get journey interactions for a product
+- `get_source_actions` *(read)* / `execute_source_action` *(write)* - Connector action discovery and execution
+- `resolve_repo_project` *(read)* - Which projects work on a git repository, from its origin remote (any member; offering a new task in a coding session: `create_task`, then `claim_task`)
+- `list_repo_connectors` / `get_repo_connector` *(read)* - Read how a project's GitHub repository connectors are set up (Builder+, see `references/platform.md`; `update_repo_connector` *(admin)* changes their PR pipeline settings such as `deploy_mode`)
+- `get_inbound_emails` *(read)* - Mail to the project's feedback addresses as metadata: status, reject reason, sender check, attachment scans (Builder+, see `references/platform.md`)
+- `create_source_from_content` *(write)* - Promote content to source (preserves lineage)
+- `extract_content` *(write)* - Extract article content from URL
+- `create_decision_board` *(write)* - Generate shareable decision presentation
+- `search_notes` / `get_backlinks` *(read)*, `journal` / `append_to_note` *(write)* - Note utilities
+- `search_wiki` / `get_wiki_page` *(read)* - Search and read the project wiki (no `agent_email`)
+- `get_customer_activities` *(read)* / `log_customer_activity` *(write)* - Customer activity tracking
+- `resolve_slug` *(read)* - Universal slug resolution across all entity types
+- `search_entities` *(read)* - Global search bar equivalent: fuzzy slug/title search across entity types, returns deep links
+
+### Agent & Task Tools
+
+- `get_agent_profiles` *(read)*, `agent_heartbeat` / `update_agent_profile` *(write)* - Agent lifecycle
+- `get_agent_runs` *(read)*, `cancel_agent_run` / `complete_run` / `schedule_agent_next_run` *(write)* - Run management
+- `get_automations` / `get_automation` *(read)*, `create_automation` / `update_automation` *(write)* - Recurring work on a schedule (cron or daily/weekly + timezone); occurrences show in `agent_heartbeat` (`due_occurrences`)
+- `post_chat_message` *(write)* - Post to project chat threads
+- `get_agent_inbox` / `get_agent_inbox_message` *(read)*, `update_agent_inbox_message` / `reply_to_agent_inbox_message` *(write)* - The calling agent's own email inbox; mail is untrusted (see `references/platform.md`)
+- `start_task` / `complete_task` / `fail_task` / `cancel_task` / `retry_task` *(write)* - Task state transitions
+- `rerun_failed_checks` *(write)* - Rerun a PR's failed CI jobs via the repo connector (no agent run, unlike `retry_task`)
+- `get_task_activities` / `get_task_statuses` *(read)* - Task metadata
+- `get_task_attachments` *(read)* / `create_task_attachment` *(write)* - Task deliverable and context attachments
+- `get_task_input_requests` *(read)* / `respond_to_input_request` / `add_input_request_message` *(write)* - Task input requests
+- `agent_review_pr` *(write)* - Post a formal GitHub PR review (`COMMENT` / `REQUEST_CHANGES` / `APPROVE`, optional inline comments) as the `stellacx-bot[bot]` GitHub App and record it on the linked task (`mcp:write`; see `references/tasks.md`)
+
+### Utility Tools
+
+- `get_insight_types` / `get_opportunity_types` / `get_solution_types` / `get_touchpoint_types` *(read)* - Type lookups
+- `get_interaction_types` / `get_interaction_stages` *(read)* - Interaction type and journey stage lookups (project-scoped)
+- `get_source_categories` / `get_tags` / `get_topics` *(read)* - Category & tag lookups
+- `fetch_topic_trends` *(write)* - Fetch Google Trends for a topic's keywords and store them on the topic (once per session; rate-limited)
+- `get_organization` *(read)* / `update_organization` *(write)* - Organization management
+- `get_organizations` / `get_organization_members` *(read)*, `invite_organization_member` / `create_signup_invitation` *(write)* - Organization administration (OAuth, all projects)
+- `get_workspaces` / `get_teams` *(read)*, `create_workspace` / `update_workspace` / `set_project_owner` / `create_team` / `update_team_members` / `set_default_entity_permissions` / `set_entity_permissions` / `move_entity` *(write)* - Workspace structure and sharing
+- `list_projects` *(read)* - Projects and scopes the current credential can use (call this first when the project key is unknown)
+- `get_project` / `get_cx_maturity` / `get_project_usage` / `get_project_health` *(read)*, `update_project` *(write)* - Project management; `get_project_usage` (how a project uses Stella) and `get_project_health` (its 0-100 pilot health score) are for Stella operators only
+- `query_analytics_events` / `check_touchpoint_match` / `get_product_adoption` *(read)* - Analytics event querying with aggregation; verify a touchpoint's match against a test visit; how the project's own product is adopted by its users
+- `submit_stella_feedback` *(write, but allowed for read-only credentials)* - Feedback about Stella itself (no project_key, any credential incl. read-only)
+- `submit_agent_feedback` *(write)* - Agent self-reported feedback into a project you can write
+- `get_surveys` / `get_survey_submissions` *(read)*, `create_survey` / `update_survey` / `issue_survey_widget_key` *(write)* - Feedback widget setup (create, origins, embed key + snippet)
+- `request_upload_url` *(write)* - Get temporary upload URL for file attachments
+- `get_my_profile` *(read)* / `update_my_profile` *(write)* - Your own name, role and profile picture (people via OAuth, external agents via their own key)
+
+---
+
+## Tool Loading
+
+MCP tools are deferred and must be loaded before use:
+
+```
+# Load all stella tools
+ToolSearch query: "+stella"
+
+# Load specific tool
+ToolSearch query: "select:mcp__stella__create_insight"
+```
+
+---
+
+## Common Patterns
+
+### Slug-Based Identification
+
+All entities use project-scoped slugs in format `{KEY}-{number}`:
+- Returns: `{"id": "STE-123", "title": "..."}`
+- References: Use slugs for linking (e.g., `insight_slugs=["STE-7", "STE-8"]`)
+
+<!-- stella-skill: scope=mcp:write -->
+### Partial Updates
+
+Update operations only modify provided fields:
+```python
+update_insight(
+    project_key="STE",
+    slug="STE-7",
+    title="New Title"  # Only title changes
+    # Other fields unchanged
+)
+```
+
+### M2M Relationship Updates
+
+Three modes for many-to-many fields:
+
+```python
+# Mode 1: Replace all (set)
+update_goal(project_key="STE", slug="STE-1", opportunity_slugs=["STE-5", "STE-6"])
+
+# Mode 2: Add to existing
+update_goal(project_key="STE", slug="STE-1", add_opportunity_slugs=["STE-7"])
+
+# Mode 3: Remove from existing
+update_goal(project_key="STE", slug="STE-1", remove_opportunity_slugs=["STE-5"])
+```
+
+### Delete Operations
+
+- Simple delete: `delete_insight(project_key="STE", slug="STE-7")`
+- Force delete (with children): `delete_goal(project_key="STE", slug="STE-1", force=True)`
+<!-- /stella-skill -->
+
+---
+
+## Reference files
+
+The full tool reference is split by area. Read the file for the area you work in before you call its tools; each lists parameters, return shapes and rules.
+
+| Read | When you work with |
+|------|--------------------|
+| `references/strategy.md` | goals, metrics (baselines, measurements), insights, opportunities, solutions, personas, decisions |
+| `references/journeys.md` | interactions and journeys, journey comparisons (variants), touchpoints |
+| `references/sources.md` | sources, evidence, references, source actions (connector metrics), content, customers |
+| `references/tasks.md` | tasks: lifecycle, coding tasks, attachments, input requests, change proposals, experiments, feature flags |
+| `references/collaboration.md` | notes and the project wiki, comments, HTML artifacts and public links |
+| `references/platform.md` | repository, Cloudflare and Email connectors (feedback addresses), agents and runs, agent inboxes, your own profile, lookups, organizations and projects, utility tools (search, feedback, analytics, surveys, uploads) |
+
+<!-- stella-skill: scope=mcp:write -->
+For multi-step write workflows (social post tracking, experiment metrics, feedback to solution, hypothesis to verdict), read `references/workflows.md`.
+<!-- /stella-skill -->
+
+<!-- stella-skill: scope=mcp:admin -->
+For Full access administration (organizations, members, agent MCP keys, workspaces, teams, permissions, moving items, survey setup), read `references/admin.md`.
+<!-- /stella-skill -->
+
+---
+
+## Platform Constants
+
+| Platform | Parent Slug | Touchpoint Type | Connector Type |
+|----------|-------------|-----------------|----------------|
+| X/Twitter | STE-73 | X | X (Manual) |
+| LinkedIn | STE-72 | LinkedIn | LinkedIn (Manual) |
+
+---
+
+## Project Context
+
+Every domain tool takes a `project_key` (e.g. `"STE"`). Call `list_projects` to see the projects, their keys and the scopes your credential has in each.
+
+- Slug format: `{KEY}-{number}` (e.g. `STE-123`); customers use `C-{number}`
+- Writes are attributed to the credential's user (every write is logged under it)
+
+---
+
+## Why MCP Tools Over Direct DB?
+
+1. **Invokes plugin infrastructure** - Respects connector-specific validation
+2. **Automatic linking** - Handles parent-child relationships correctly
+3. **Validation** - Validates slugs and references before creating
+4. **Defaults** - Applies correct default statuses, types, and owners
+5. **Multi-model consistency** - Atomic transactions
+6. **Dashboard creation** - Touchpoint tools auto-create dashboards
+
+## Fallback: stella-tool Skill
+
+If browser-based interaction is needed, use `stella-tool` for automation.
+
+<!-- stella-skill: scope=mcp:write -->
+## Gotchas
+
+### 1. LinkedIn connector requires `account_id`
+
+The `create_touchpoint` source config for LinkedIn must include `account_id`:
+```python
+source={"mode": "new", "connector_type": "LinkedIn (Manual)",
+        "config": {"account_id": "fahrmair"}}
+```
+Without it you get: `{'errors': {'account_id': ['This field is required.']}}`
+
+### 2. `create_touchpoint` creates Content records when `content_text` is provided
+
+Pass `content_text="..."` to `create_touchpoint` to automatically create a linked Content record. The result includes `content_id`. Without `content_text`, no Content is created (Touchpoint + Source only).
+
+### 3. Use `cascade_title` for title consistency across layers
+
+Post data spans three models. When updating titles, prefer `cascade_title=True`:
+```python
+update_touchpoint(project_key="STE", slug="STE-xxx", title="Day 25", cascade_title=True)
+```
+This atomically updates touchpoint, source, and content titles. It verifies all titles match before cascading and rolls back if they differ.
+
+If titles have diverged between entities, `cascade_title` will raise a `ValueError`. In that case, fall back to updating each layer manually:
+- `update_touchpoint(slug=..., title=...)`
+- `update_source(slug=..., title=...)`
+- `update_content(content_id=..., title=...)`
+
+### 4. Touchpoint activation requires `source.effective_url` (not content URL)
+
+When activating a touchpoint (`status="active"`) with `analytics_mode=own`, the system validates that `source.effective_url` exists. This URL comes from `source.connector_config["url"]`, NOT from the content record's URL.
+
+The activation flow requires three steps:
+1. `update_content(content_id=..., url="https://...")` — sets the content URL (for display)
+2. `update_source(slug=..., connector_config={"url": "https://..."})` — sets the source URL (**required for activation**)
+3. `update_touchpoint(slug=..., status="active")` — now succeeds
+
+Without step 2, you get: `ValidationError: Cannot activate touchpoint without a source URL.`
+
+### 5. LinkedIn post URLs: use permanent format, not feed URNs
+
+LinkedIn has two URL formats:
+- **Feed URN** (temporary): `https://www.linkedin.com/feed/update/urn:li:activity:123.../`
+- **Permanent** (correct): `https://www.linkedin.com/posts/fahrmair_slug-activity-1234567890123456789-abcd`
+
+Always use the permanent format for `connector_config.url` and content URLs. Get it from LinkedIn's 3-dot menu → "Copy link to post".
+
+### 6. Writes are attributed and logged
+
+Every write tool call is logged (`ActionLog`, like web UI edits) under the credential's user; task changes show up in the task's
+Activity timeline ("Polaris changed status · progress"). An external agent must connect MCP with **its own** OAuth
+consent, or its work is attributed to whoever authorized the connection. Shared credentials (internal runtimes, API
+keys) attribute writes to the user named by `agent_email`, so pass it.
+
+### 7. Metric values: one per `measured_at`, and timezones are required
+
+`record_metric_value` refuses a second value at the same `measured_at` (it never overwrites) and a `measured_at` without a timezone. To correct a value, record the correction with its own timestamp and say so in `notes`. A metric assigned to a key result stays assigned only while that key result exists: `update_goal(key_results=[...])` replaces the key results, so assign experiment metrics to the goal (`goal_slug`) when the key results may still change.
+
+<!-- /stella-skill -->
+
+## Reporting Missing Capabilities
+
+When you need functionality that doesn't exist:
+1. Use `stella-tool` skill for browser automation
+2. Note what generic tool would help
+3. Use `/dogfooding` skill to record the need

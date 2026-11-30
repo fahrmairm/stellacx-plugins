@@ -1,0 +1,13 @@
+{
+  "name": "stella",
+  "displayName": "StellaCX",
+  "description": "Connects Claude Code to StellaCX (remote MCP server, sign-in via OAuth), adds the stella-mcp skill on how to use its tools, a hook that points 'work on STE-123' at claim_task, and a Stella pane beside the chat (/stella) with your coding tasks, what waits for you, this session's task and quick capture.",
+  "mcpServers": "./.mcp.json",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "StellaCX",
+    "url": "https://stellacx.app"
+  },
+  "homepage": "https://stellacx.app",
+  "keywords": ["stellacx", "mcp", "customer-journey", "insights"]
+}

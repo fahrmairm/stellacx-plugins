@@ -1,0 +1,47 @@
+name: Sync plugin from stellacx.app
+
+# Codex / ChatGPT can only add marketplaces from Git repositories or local paths,
+# so this repository mirrors the plugin that https://stellacx.app/claude/ serves.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the published plugin and check its digest
+        run: |
+          set -euo pipefail
+          catalog=$(curl -fsSL https://stellacx.app/claude/marketplace.json)
+          url=$(jq -er '.plugins[] | select(.name == "stella") | .source.url' <<<"$catalog")
+          sha=$(jq -er '.plugins[] | select(.name == "stella") | .source.sha256' <<<"$catalog")
+          curl -fsSL -o "$RUNNER_TEMP/stella-plugin.zip" "$url"
+          echo "$sha  $RUNNER_TEMP/stella-plugin.zip" | sha256sum -c -
+          rm -rf plugins/stella
+          mkdir -p plugins/stella
+          unzip -q "$RUNNER_TEMP/stella-plugin.zip" -d plugins/stella
+          echo "$sha" > plugins/stella.sha256
+
+      - name: Commit when the plugin changed
+        run: |
+          set -euo pipefail
+          git add -A plugins
+          if git diff --cached --quiet; then
+            echo "Plugin unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: sync stella plugin $(cut -c1-12 plugins/stella.sha256)"
+          git push

@@ -1,0 +1,208 @@
+# Journeys: interactions, journey comparisons, touchpoints
+
+Tool reference for journey maps and touchpoints. Part of the `stella-mcp` skill; start with its `SKILL.md`.
+
+## Interactions
+
+Interaction types and stages are configurable per organization/project. Look them up with
+`get_interaction_types(project_key)` and `get_interaction_stages(project_key)` instead of guessing.
+Every tool accepts a type or stage by **name or title**: the journey type is named `path` and
+titled "Journey", so `interaction_type="path"` and `interaction_type="Journey"` are the same.
+Results report both (`type`/`type_title`, `stage`/`stage_title`).
+
+**get_interactions(parent_slug?, stage?, interaction_type?, limit=200, offset=0)**
+Returns `{total, limit, offset, interactions}` (limit max 500; page with `offset` until `offset + len(interactions) >= total`).
+Each interaction has: id, title, summary, type, type_title, stage, stage_title, status, sentiment, parent_slug, children_slugs, persona_slugs, touchpoint_slugs.
+`total: 0` means the project has none; in a workspace, product journeys live in the product's project, not the core project.
+
+Filter parameters:
+- `parent_slug` - Get children of specific interaction
+- `stage` - Filter by stage name or title
+- `interaction_type` - Filter by type name or title
+
+**create_journey(title, steps?, ...)** — preferred for journeys
+Creates a journey (default: the project's `path` type) and its ordered steps in **one call**.
+Each step becomes a child linked to the previous step as its predecessor, so list order is
+journey order. Validates everything first; any error creates nothing. Max 100 steps per call.
+
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| title | Yes | str | Journey title |
+| steps | No | list[object] | Ordered steps: `{title, summary?, description?, interaction_type?, stage?, emotions?, sentiment?, persona_slugs?, touchpoint_slugs?, tag_names?}` |
+| stage | No | str | Journey stage (steps inherit it) |
+| persona_slugs | No | list[str] | Journey personas (steps inherit them unless they pass their own; `[]` = none) |
+| interaction_type | No | str | Override the journey type (name or title) |
+| summary / description / emotions / sentiment / parent_slug / touchpoint_slugs / tag_names | No | | As in create_interaction |
+
+Returns `{id, title, type, type_title, stage, stage_title, stage_source, persona_slugs, warnings, steps: [{id, title, type, stage, position}]}`.
+
+```
+create_journey(project_key="DPP", title="Scan a product passport", stage="Explore",
+               persona_slugs=["DPP-3"],
+               steps=[{"title": "Find QR code"}, {"title": "Scan"}, {"title": "Read material data", "stage": "Evaluate"}])
+```
+
+**add_interaction_steps(parent_slug, steps, after_slug?)**
+Adds ordered steps to an existing journey. Without `after_slug` they are appended after the
+current last step; with `after_slug` they are inserted after that step and the step that
+followed it is re-linked behind the new ones. Steps inherit the journey's stage/personas.
+
+**update_interactions_bulk(slugs, stage?, persona_slugs?, add_persona_slugs?, remove_persona_slugs?, include_children=False)**
+Atomically sets the stage and/or personas of up to 200 interactions. `include_children=true`
+also updates each listed interaction's direct children (a journey's steps). Unknown slugs
+abort the whole call. Returns `{updated, count}`.
+
+**create_interaction()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| title | Yes | str | Interaction title |
+| summary | No | str | Brief summary |
+| description | No | str | Detailed description |
+| interaction_type | No | str | Type name or title (e.g. step, path/Journey, mesh/Map); default: the project's default type (step) |
+| stage | No | str | Stage name or title from `get_interaction_stages` |
+| emotions | No | str | Emotional state |
+| sentiment | No | float | -2.0 to 2.0 |
+| parent_slug | No | str | Parent interaction slug |
+| predecessor_slugs | No | list[str] | Link to predecessors |
+| persona_slugs | No | list[str] | Link to personas |
+| touchpoint_slugs | No | list[str] | Link to touchpoints |
+| tag_names | No | list[str] | Create/link tags |
+
+Defaults when omitted:
+- Under a `parent_slug`, a missing `stage` is the parent's stage and missing `persona_slugs`
+  are the parent's personas (pass `persona_slugs=[]` for none).
+- Without a parent, a missing `stage` falls back to the project default stage (`onboarding`
+  in seeded projects) and the result's `warnings` says so. Pass `use_default_stage=true`
+  (`create_interaction`, `create_journey`) to accept the default without the warning.
+- The result includes `stage_source` (`explicit`, `parent`, `project_default`),
+  `persona_slugs` and `personas_inherited`.
+
+**update_interaction(slug, ...)**
+All create params + `status`, `add_*_slugs`, `remove_*_slugs`
+
+**delete_interaction(slug, force=False)**
+Set `force=True` to delete children.
+
+---
+
+## Journey comparisons (variants)
+
+Tools: `get_change_kinds`, `set_change_kind`, `get_journey_comparisons`, `get_journey_comparison`,
+`create_journey_variant`, `create_journey_comparison`, `set_step_mappings`, `import_journey_comparison`,
+`record_comparison_snapshot`, `promote_journey_variant` (see `docs/development/journey-variants.md`).
+
+**import_journey_comparison(baseline_slug | baseline, variant, mappings?, reuse_baseline=True, variant_role="proposed", purpose="", compact=True)** — preferred for imports
+One atomic call instead of create_journey ×2 + create_journey_comparison + set_step_mappings. `baseline`/`variant`
+are `{title, steps: [{title, ...}], stage?, ...}`; an existing top-level journey with the baseline's title is reused.
+Mappings name steps by 0-based index: `{baseline_step: 0, variant_step: 0, change_kind: "modified", note?, reference?, disposition?}`;
+omit one side for a dropped/added step. Returns the compact comparison plus `baseline_steps`/`variant_steps` slugs.
+
+Pass `compact=true` to `get_journey_comparisons`, `create_journey_comparison` and `set_step_mappings` to get only
+id, slug, title, baseline/variant slugs, `mapping_count`, `change_kind_counts` and `validation_errors` (unmapped steps).
+
+---
+
+## Touchpoints
+
+**get_touchpoints(touchpoint_type?, parent_slug?, status?, source_slug?, search?, additional_property_key?, additional_property_value?, include_additional_properties=True, include_images=True, include_metrics=False, order_by?, limit=100, offset=0)**
+Returns `{total, limit, offset, touchpoints}` (limit max 500; page with `offset` until `offset + len(touchpoints) >= total`).
+Each touchpoint has: id, title, description, type, status, analytics_mode, parent_slug, source_slug, tag_names,
+images, additional_properties, analytics_match. `search` matches the title (case-insensitive); `additional_property_key` (+ optional
+exact `additional_property_value`) finds touchpoints by an external id stored in `additional_properties`.
+`source_slug` matches the touchpoint's own linked source **or** an app analytics source: an analytics-slice
+touchpoint links a per-touchpoint wrapper source (`source_slug`) and names the analytics source it slices in
+`analytics_match.analytics_source_slug`. Example: `source_slug="DC3-7"` (the app analytics source) lists every
+slice of DC3-7 such as Home; `source_slug="DC3-8"` (Home's wrapper) lists only Home.
+
+**create_touchpoint()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| title | Yes | str | Touchpoint title |
+| touchpoint_type | Yes | str | Type: X, LinkedIn, Email, etc. |
+| parent_slug | No | str | Parent touchpoint slug |
+| icon | No | str | Icon name |
+| description | No | str | Description |
+| tags | No | list[str] | Tag names |
+| source | No | dict | Analytics source config (see below) |
+| scheduled_at | No | str | ISO datetime when PLANNED → ACTIVE |
+| active_until | No | str | ISO datetime when ACTIVE → RETIRED |
+| auto_transition | No | bool | Enable auto-status transitions (default: true) |
+| content_text | No | str | Post body text; auto-creates linked Content record |
+
+**Scheduling Notes:**
+- If `scheduled_at` is set, status is automatically set to PLANNED
+- Background task auto-transitions status when dates pass (if `auto_transition=true`)
+- Use for social media posts, campaigns, time-limited content
+
+**Source Configuration Modes:**
+
+```python
+# Mode 1: No analytics (default when omitted)
+create_touchpoint(project_key="STE", title="...", touchpoint_type="Process")
+
+# Mode 2: Link existing source
+create_touchpoint(
+    project_key="STE",
+    title="...",
+    touchpoint_type="X",
+    source={"mode": "existing", "source_slug": "STE-150"}
+)
+
+# Mode 3: Create new source
+create_touchpoint(
+    project_key="STE",
+    title="Day 14 Post",
+    touchpoint_type="X",
+    source={
+        "mode": "new",
+        "connector_type": "X (Manual)",
+        "config": {"url": "https://x.com/..."},
+        "description": "Post content..."
+    }
+)
+
+# Mode 4: Promote existing content (preserves inspired_by lineage)
+create_touchpoint(
+    project_key="STE",
+    title="LinkedIn Post",
+    touchpoint_type="LinkedIn",
+    source={
+        "mode": "from_content",
+        "content_id": 42,              # Content ID of the post idea
+        "connector_type": "linkedin_manual"  # optional, inferred from content metadata
+    }
+)
+```
+
+> **`from_content` mode** uses `promote_content_to_source()` which preserves `inspired_by` references from the Content's metadata as `related_sources` on the new Source. Use this when promoting post ideas created via `create_content` with `inspired_by` metadata.
+
+**create_touchpoints_bulk(touchpoints, atomic=True)**
+Many touchpoints in one call (max 200), each with the `create_touchpoint` fields plus `parent_index` (an earlier item
+of the same call as parent). Returns `items` in input order: `{index, touchpoint_slug, title}` or `{index, error}`.
+`atomic=true` rolls everything back on any error (`rolled_back=true`); `atomic=false` keeps the valid items.
+
+**add_touchpoint_image(touchpoint_slug, upload_id, caption?, interaction_slug?)** /
+**add_touchpoint_images(touchpoint_slug, images=[{upload_id, caption?, interaction_slug?}])**
+Screenshots of a touchpoint. For many images: `request_upload_url(max_files=N)`, one
+`curl -X POST {upload_url} -F file=@1.png -F file=@2.png ...`, then `add_touchpoint_images` with upload ids
+`{token}:{index}` or `{token}:{filename}` (appended in list order, all-or-nothing, max 50). A file the touchpoint
+already has (same bytes) is skipped and returned with `duplicate=true`.
+
+**update_touchpoint(slug, ...)**
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| title, description | str | Basic fields |
+| touchpoint_type | str | TouchpointType name |
+| status | str | TouchpointStatus name |
+| parent_slug | str | Parent touchpoint |
+| icon | str | Icon name |
+| analytics_mode | str | own, aggregate, none |
+| source_slug | str | Link to existing source |
+| tag_names | list[str] | Set tags |
+| scheduled_at | str | ISO datetime for activation |
+| active_until | str | ISO datetime for retirement |
+| auto_transition | bool | Enable auto-status transitions |
+| cascade_title | bool | Also update source + content titles (requires matching titles) |
+
+**delete_touchpoint(slug, force=False)**
+Set `force=True` to delete children.

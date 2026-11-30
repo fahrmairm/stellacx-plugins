@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "stella": {
+      "type": "http",
+      "url": "https://stellacx.app/mcp",
+      "headers": {
+        "X-Stella-Client": "claude-plugin"
+      }
+    }
+  }
+}

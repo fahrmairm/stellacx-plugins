@@ -1,0 +1,18 @@
+{
+  "$schema": "https://code.claude.com/schemas/marketplace.json",
+  "name": "stellacx",
+  "description": "StellaCX plugins for Codex / ChatGPT and Claude Code.",
+  "owner": {
+    "name": "StellaCX",
+    "url": "https://stellacx.app"
+  },
+  "plugins": [
+    {
+      "name": "stella",
+      "displayName": "StellaCX",
+      "description": "Connects your agent to StellaCX (remote MCP server, sign-in via OAuth), adds the stella-mcp skill on how to use its tools, and a hook that points 'work on STE-123' at claim_task.",
+      "homepage": "https://stellacx.app",
+      "source": "./plugins/stella"
+    }
+  ]
+}

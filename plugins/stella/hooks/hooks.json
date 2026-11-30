@@ -1,0 +1,28 @@
+{
+  "description": "Points a request to work on a Stella task (\"work on STE-123\") at claim_task, so it gets the same workflow as \"Open in…\", and lets a new session in a Stella repository offer to create and link a task. The module draws the Stella pane beside the chat.",
+  "modules": ["./register.tsx"],
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/session_task_offer.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/task_work_nudge.sh\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,469 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface } from 'claude-code'
+
+import type {
+  CaptureDraft,
+  LoadState,
+  PaneView,
+  StatusOption,
+  StellaInputRequest,
+  StellaProject,
+  StellaTask,
+  WaitingItem,
+} from '../types'
+
+/** The Stella MCP server as the stella plugin connects it (/mcp lists it so). */
+export const SERVER = 'plugin:stella:stella'
+/** Closed tasks (ProgressStatusChoices.CLOSED) are left out of the lists. */
+const CLOSED = 2
+
+// Shaped values: bump the tag when a value's fields change, so a reload declines old data.
+const SHAPE = 'v1'
+
+export const project = atom({ plugin: 'stella', key: 'project' } as const, null)
+export const me = atom({ plugin: 'stella', key: 'me' } as const, null)
+/** Whether this checkout belongs to Stella: its branch names a task or its origin is a repo connector. */
+export const isLinked = atom({ plugin: 'stella', key: 'isLinked' } as const, false)
+export const projects = atom({ plugin: 'stella', key: 'projects' } as const, [], { shape: SHAPE })
+export const tasks = atom({ plugin: 'stella', key: 'tasks' } as const, [], { shape: SHAPE })
+export const waiting = atom({ plugin: 'stella', key: 'waiting' } as const, [], { shape: SHAPE })
+export const current = atom({ plugin: 'stella', key: 'current' } as const, null, { shape: SHAPE })
+export const currentSlug = atom({ plugin: 'stella', key: 'currentSlug' } as const, null)
+export const selected = atom({ plugin: 'stella', key: 'selected' } as const, null)
+export const detail = atom({ plugin: 'stella', key: 'detail' } as const, null, { shape: SHAPE })
+export const statuses = atom({ plugin: 'stella', key: 'statuses' } as const, [], { shape: SHAPE })
+export const view = atom({ plugin: 'stella', key: 'view' } as const, 'tasks')
+export const load = atom({ plugin: 'stella', key: 'load' } as const, {
+  isLoading: false,
+  error: null,
+  refreshedAt: null,
+} satisfies LoadState)
+export const busy = atom({ plugin: 'stella', key: 'busy' } as const, null)
+export const drafts = atom({ plugin: 'stella', key: 'drafts' } as const, {})
+export const EMPTY_CAPTURE: CaptureDraft = { title: '', summary: '', priority: 'none', isMine: true }
+export const capture = atom({ plugin: 'stella', key: 'capture' } as const, EMPTY_CAPTURE)
+
+type Json = Record<string, unknown>
+
+/** A Stella tool's error, its message as the server worded it. */
+export class StellaError extends Error {}
+
+/** Calls a Stella MCP tool and returns its result (FastMCP wraps it as `{ result }`). */
+export async function call<T>($: EngineInterface, tool: string, args: Json): Promise<T> {
+  const answer = await $.mcp.call(SERVER, tool, args)
+  const text = answer.content.map(block => block.text ?? '').join('')
+  if (answer.isError) {
+    throw new StellaError(text || `${tool} failed`)
+  }
+  let data: unknown = answer.structuredContent ?? (text ? JSON.parse(text) : null)
+  if (isObject(data) && 'result' in data && Object.keys(data).length === 1) {
+    data = data.result
+  }
+  return data as T
+}
+
+function isObject(value: unknown): value is Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function str(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' ? value : null
+}
+
+/** Keeps the fields the pane shows: get_task's results are far too large for state. */
+export function compactTask(raw: Json): StellaTask {
+  const ci = isObject(raw.ci) ? raw.ci : null
+  const wait = isObject(raw.waiting) ? raw.waiting : null
+  const asked = wait && isObject(wait.input_request) ? wait.input_request : null
+  return {
+    slug: String(raw.slug ?? raw.id ?? ''),
+    title: String(raw.title ?? ''),
+    summary: str(raw.summary),
+    status: str(raw.status),
+    status_title: str(raw.status_title),
+    status_type: typeof raw.status_type === 'number' ? raw.status_type : null,
+    activity: str(raw.activity),
+    activity_status_label: str(raw.activity_status_label),
+    priority: String(raw.priority ?? 'none'),
+    priority_value: typeof raw.priority_value === 'number' ? raw.priority_value : 0,
+    assigned_to: str(raw.assigned_to),
+    url: str(raw.url),
+    pr_url: str(raw.pr_url),
+    ci_status: ci ? str(ci.status) : null,
+    waiting: wait
+      ? {
+          on: String(wait.on ?? 'input'),
+          asked: str(wait.asked),
+          input_request: asked
+            ? { id: Number(asked.id), title: String(asked.title ?? ''), excerpt: str(asked.excerpt) }
+            : null,
+        }
+      : null,
+    description: str(raw.description),
+    claim_hint: str(raw.claim_hint),
+  }
+}
+
+function compactRequest(raw: Json): StellaInputRequest {
+  const messages = Array.isArray(raw.messages) ? raw.messages.filter(isObject) : []
+  return {
+    id: Number(raw.id),
+    slug: str(raw.slug),
+    title: String(raw.title ?? ''),
+    message: str(raw.message),
+    request_type: String(raw.request_type ?? ''),
+    status: String(raw.status ?? ''),
+    messages: messages.map(message => ({
+      id: Number(message.id),
+      sender: str(message.sender),
+      sender_type: String(message.sender_type ?? ''),
+      content: str(message.content),
+    })),
+  }
+}
+
+/** The project key a slug belongs to (`STE-123` → `STE`). */
+export function projectOfSlug(slug: string): string {
+  return slug.split('-')[0] ?? slug
+}
+
+/** `owner/repo` of a GitHub remote, ssh or https, without `.git`. */
+export function repoOf(remote: string): string | null {
+  const match = /github\.com[:/]+([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i.exec(remote.trim())
+  return match?.[1]?.toLowerCase() ?? null
+}
+
+/** The task slug an `agent/<slug>[-words]` branch names, upper-cased (`STE-123`). */
+export function slugOfBranch(branch: string): string | null {
+  const match = /^agent\/([a-z][a-z0-9]*-\d+)/i.exec(branch.trim())
+  return match?.[1]?.toUpperCase() ?? null
+}
+
+async function git($: EngineInterface, args: string[]): Promise<string | null> {
+  try {
+    const run = await $.process.run(['git', ...args], { timeoutMs: 5000 })
+    return run.exitCode === 0 ? run.stdout.trim() : null
+  } catch {
+    // Not a git checkout, or git is missing: the pane works without it.
+    return null
+  }
+}
+
+/** The projects the credential reaches (first of each key: tools address projects by key). */
+async function loadProjects($: EngineInterface): Promise<StellaProject[]> {
+  const listed = await call<{ acting_as?: string; projects: Json[] }>($, 'list_projects', {})
+  await update($, me, () => str(listed.acting_as))
+  const seen = new Set<string>()
+  const unique: StellaProject[] = []
+  for (const item of listed.projects) {
+    const key = String(item.key)
+    if (!seen.has(key)) {
+      seen.add(key)
+      unique.push({ key, name: String(item.name ?? key), organization: String(item.organization ?? '') })
+    }
+  }
+  await update($, projects, () => unique)
+  return unique
+}
+
+/** Finds the project whose repository connector is this checkout's origin, remembered per repo. */
+async function projectOfRepo($: EngineInterface, repo: string, candidates: StellaProject[]): Promise<string | null> {
+  const remembered = await $.store.get(`project:${repo}`)
+  if (typeof remembered === 'string' && candidates.some(item => item.key === remembered)) {
+    return remembered
+  }
+  const matches = await Promise.all(
+    candidates.map(async item => {
+      try {
+        const listed = await call<{ connectors: Json[] }>($, 'list_repo_connectors', { project_key: item.key })
+        const isMatch = listed.connectors.some(connector => repoOf(String(connector.repo_url ?? '')) === repo)
+        return isMatch ? item.key : null
+      } catch {
+        // list_repo_connectors needs the builder role: projects it refuses cannot match.
+        return null
+      }
+    }),
+  )
+  const found = matches.find(key => key !== null) ?? null
+  if (found) {
+    await $.store.set(`project:${repo}`, found)
+  }
+  return found
+}
+
+/** Picks the project once: this branch's task, this repo's connector, the last one used, the first. */
+async function resolveProject($: EngineInterface, branchSlug: string | null): Promise<string | null> {
+  const chosen = await read($, project)
+  if (chosen) {
+    return chosen
+  }
+  const known = (await read($, projects)).length ? await read($, projects) : await loadProjects($)
+  const keys = new Set(known.map(item => item.key))
+  let key: string | null = branchSlug && keys.has(projectOfSlug(branchSlug)) ? projectOfSlug(branchSlug) : null
+  if (!key) {
+    const remote = await git($, ['remote', 'get-url', 'origin'])
+    const repo = remote ? repoOf(remote) : null
+    key = repo ? await projectOfRepo($, repo, known) : null
+  }
+  await update($, isLinked, () => key !== null)
+  if (!key) {
+    const last = await $.store.get('lastProject')
+    key = typeof last === 'string' && keys.has(last) ? last : (known[0]?.key ?? null)
+  }
+  await update($, project, () => key)
+  return key
+}
+
+/** Switches the pane to another project and remembers it. */
+export async function chooseProject($: EngineInterface, key: string): Promise<void> {
+  await update($, project, () => key)
+  await update($, selected, () => null)
+  await update($, detail, () => null)
+  await $.store.set('lastProject', key)
+  const remote = await git($, ['remote', 'get-url', 'origin'])
+  const repo = remote ? repoOf(remote) : null
+  if (repo) {
+    await $.store.set(`project:${repo}`, key)
+  }
+  await refresh($)
+}
+
+let inFlight: Promise<void> | null = null
+
+/** Reloads every view from Stella; a call while a reload runs waits for that one. */
+export function refresh($: EngineInterface): Promise<void> {
+  inFlight ??= reload($).finally(() => {
+    inFlight = null
+  })
+  return inFlight
+}
+
+async function reload($: EngineInterface): Promise<void> {
+  await update($, load, state => ({ ...state, isLoading: true }))
+  try {
+    if (!(await read($, projects)).length) {
+      await loadProjects($)
+    }
+    const branch = await git($, ['branch', '--show-current'])
+    const branchSlug = branch ? slugOfBranch(branch) : null
+    if (branchSlug && !(await read($, currentSlug))) {
+      await update($, currentSlug, () => branchSlug)
+    }
+    const key = await resolveProject($, branchSlug)
+    if (!key) {
+      throw new StellaError('This Stella account has no projects.')
+    }
+    const email = await read($, me)
+    const [mine, waits] = await Promise.all([
+      call<{ tasks: Json[] }>($, 'get_tasks', {
+        project_key: key,
+        assigned_to_email: email,
+        activity_is_null: false,
+        order_by: '-priority',
+        limit: 50,
+      }),
+      call<{ tasks: Json[] }>($, 'get_tasks', { project_key: key, waiting_for_input: true, limit: 50 }),
+    ])
+    const open = mine.tasks.map(compactTask).filter(task => task.status_type !== CLOSED)
+    const forMe = waits.tasks
+      .map(compactTask)
+      .filter(task => task.waiting?.on === 'input' && (task.waiting.asked === email || task.assigned_to === email))
+    const items: WaitingItem[] = await Promise.all(
+      forMe.map(async task => {
+        const requests = await call<Json[]>($, 'get_task_input_requests', { project_key: key, task_slug: task.slug })
+        return { task, requests: requests.map(compactRequest) }
+      }),
+    )
+    await update($, tasks, () => open)
+    await update($, waiting, () => items)
+    await refreshCurrent($)
+    await refreshDetail($)
+    const refreshedAt = await $.clock.now()
+    await update($, load, () => ({ isLoading: false, error: null, refreshedAt }))
+  } catch (error) {
+    await update($, load, state => ({ ...state, isLoading: false, error: describe(error) }))
+  }
+}
+
+/** Reloads this session's task card and the statuses its picker offers. */
+export async function refreshCurrent($: EngineInterface): Promise<void> {
+  const slug = await read($, currentSlug)
+  if (!slug) {
+    await update($, current, () => null)
+    return
+  }
+  const key = projectOfSlug(slug)
+  const [task, listed] = await Promise.all([
+    call<Json>($, 'get_task', { project_key: key, slug }),
+    call<Json[]>($, 'get_task_statuses', { project_key: key }),
+  ])
+  await update($, current, () => ({ ...compactTask(task), description: null }))
+  await update($, statuses, () =>
+    listed.map(item => ({ name: String(item.name), title: String(item.title ?? item.name) })),
+  )
+}
+
+/** Reloads the selected task's detail. */
+export async function refreshDetail($: EngineInterface): Promise<void> {
+  const slug = await read($, selected)
+  if (!slug) {
+    await update($, detail, () => null)
+    return
+  }
+  const task = await call<Json>($, 'get_task', { project_key: projectOfSlug(slug), slug })
+  await update($, detail, () => compactTask(task))
+}
+
+/** Runs one pane action, showing its label while it runs and its error if it fails. */
+export async function act($: EngineInterface, label: string, run: () => Promise<void>): Promise<void> {
+  await update($, busy, () => label)
+  try {
+    await run()
+    await update($, load, state => ({ ...state, error: null }))
+  } catch (error) {
+    await update($, load, state => ({ ...state, error: describe(error) }))
+  } finally {
+    await update($, busy, () => null)
+  }
+}
+
+/** Claims the task and puts its work prompt in the prompt box. */
+export async function workOn($: EngineInterface, slug: string): Promise<void> {
+  const claimed = await call<Json>($, 'claim_task', { project_key: projectOfSlug(slug), slug })
+  const work = isObject(claimed.work_on_it) ? claimed.work_on_it : null
+  const prompt = work ? str(work.prompt) : null
+  if (!prompt) {
+    throw new StellaError(`Stella returned no work prompt for ${slug}.`)
+  }
+  await $.prompt.fill({ text: prompt, mode: 'replace' })
+  await update($, currentSlug, () => slug)
+  $.ui.toast(`${slug} claimed: its work prompt is in the prompt box.`)
+  await refresh($)
+}
+
+export async function setStatus($: EngineInterface, slug: string, statusName: string): Promise<void> {
+  await call($, 'update_task', { project_key: projectOfSlug(slug), slug, status_name: statusName })
+  await refreshCurrent($)
+}
+
+export async function reply($: EngineInterface, requestId: number, message: string, isResolving: boolean) {
+  const key = await read($, project)
+  await call($, 'respond_to_input_request', {
+    project_key: key,
+    request_id: requestId,
+    message,
+    resolve: isResolving,
+  })
+  await update($, drafts, all => {
+    const rest = { ...all }
+    delete rest[String(requestId)]
+    return rest
+  })
+  $.ui.toast(isResolving ? 'Answer sent.' : 'Comment sent.')
+  await refresh($)
+}
+
+export async function createTask($: EngineInterface): Promise<void> {
+  const draft = await read($, capture)
+  const key = await read($, project)
+  if (!draft.title.trim()) {
+    throw new StellaError('A task needs a title.')
+  }
+  const args: Json = { project_key: key, title: draft.title.trim() }
+  if (draft.summary.trim()) {
+    args.summary = draft.summary.trim()
+  }
+  if (draft.priority !== 'none') {
+    args.priority = draft.priority
+  }
+  if (draft.isMine) {
+    args.assigned_to_email = await read($, me)
+  }
+  const created = await call<Json>($, 'create_task', args)
+  await update($, capture, () => EMPTY_CAPTURE)
+  $.ui.toast(`Created ${String(created.slug ?? created.id ?? 'the task')}.`)
+  await refresh($)
+}
+
+function describe(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error)
+  if (/not connected|unknown server|no such server|not found/i.test(text) && text.includes('stella')) {
+    return 'Stella is not connected. Run /mcp and sign in to the stella server.'
+  }
+  return text
+}
+
+/** Makes `slug` this session's task and loads its card. */
+export async function adoptTask($: EngineInterface, slug: string): Promise<void> {
+  await update($, currentSlug, () => slug.toUpperCase())
+  await refreshCurrent($)
+}
+
+/** Everything the pane draws, read in one place so each read subscribes the drawing. */
+export type Snapshot = {
+  load: LoadState
+  busy: string | null
+  project: string | null
+  projects: StellaProject[]
+  view: PaneView
+  tasks: StellaTask[]
+  waiting: WaitingItem[]
+  detail: StellaTask | null
+  current: StellaTask | null
+  statuses: StatusOption[]
+  drafts: Record<string, string>
+  capture: CaptureDraft
+}
+
+export async function snapshot($: EngineInterface): Promise<Snapshot> {
+  const [loadState, running, key, known, tab, list, waits, chosen, mine, options, typed, draft] = await Promise.all([
+    read($, load),
+    read($, busy),
+    read($, project),
+    read($, projects),
+    read($, view),
+    read($, tasks),
+    read($, waiting),
+    read($, detail),
+    read($, current),
+    read($, statuses),
+    read($, drafts),
+    read($, capture),
+  ])
+  return {
+    load: loadState,
+    busy: running,
+    project: key,
+    projects: known,
+    view: tab,
+    tasks: list,
+    waiting: waits,
+    detail: chosen,
+    current: mine,
+    statuses: options,
+    drafts: typed,
+    capture: draft,
+  }
+}
+
+export async function showView($: EngineInterface, id: PaneView): Promise<void> {
+  await update($, view, () => id)
+}
+
+export async function selectTask($: EngineInterface, slug: string | null): Promise<void> {
+  await update($, selected, () => slug)
+  await refreshDetail($)
+}
+
+export async function setDraft($: EngineInterface, requestId: number, text: string): Promise<void> {
+  await update($, drafts, all => ({ ...all, [String(requestId)]: text }))
+}
+
+export async function editCapture($: EngineInterface, change: Partial<CaptureDraft>): Promise<void> {
+  await update($, capture, state => ({ ...state, ...change }))
+}
+
+/** Whether the pane should open by itself: only in a checkout that belongs to Stella. */
+export async function belongsToStella($: EngineInterface): Promise<boolean> {
+  return read($, isLinked)
+}

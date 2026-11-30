@@ -1,0 +1,285 @@
+# Strategy entities: goals, metrics, insights, opportunities, solutions, personas, decisions
+
+Tool reference for the innovation funnel entities. Part of the `stella-mcp` skill; start with its `SKILL.md`.
+
+## Goals
+
+**get_goals()**
+Returns all goals with: id, title, summary, type, status, priority, progress, parent_slug, opportunity_slugs, solution_slugs, tag_names, key_results_count, `key_results` (each with id, title, `metric` free text, target/current value, progress, ..., `metrics`) and `metrics`.
+`metrics` (on the goal and on each key result) lists the assigned Stella metrics as `{slug, name, unit, current_value, latest_measured_at, value_count}`; read the full history with `get_metrics(include_history=True)`.
+Each goal also returns `experiment` (its metric block, or `null`) and `experiment_registration` (`{complete, missing}`, or `null`).
+
+**create_goal()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| title | Yes | str | Goal title |
+| summary | No | str | Brief summary |
+| description | No | str | Detailed description |
+| goal_type | No | str | GoalType name. The default type is used only when it is omitted; an unknown or empty name is refused with the valid names |
+| priority | No | int | 0-4 (NONE, LOW, MEDIUM, HIGH, CRITICAL) |
+| start_date | No | str | ISO date string |
+| end_date | No | str | ISO date string |
+| parent_slug | No | str | Parent goal slug |
+| opportunity_slugs | No | list[str] | Link to opportunities |
+| solution_slugs | No | list[str] | Link to solutions |
+| tag_names | No | list[str] | Create/link tags |
+| key_results | No | list[dict] | Fields: title (required), summary, description, metric, target_value, current_value, progress, target_value_type (NUMBER, PERCENTAGE, CURRENCY, BOOLEAN, RATING), measurement_frequency (DAILY, WEEKLY, MONTHLY, QUARTERLY, YEARLY, CUSTOM), result_type (OUTCOME, PROCESS), start_date, end_date, rank, custom_fields, additional_properties. There is no `unit`: use target_value_type, or name the unit in `metric` |
+| experiment | No | dict | The goal's metric block (below) |
+
+Every invalid value is refused with the field and its valid values (goal types, statuses, priorities, key result fields and choices, experiment keys and directions, project metric slugs). Nothing falls back to a default.
+
+`experiment` has the same shape as a task's `results.experiment`, so a goal can carry the metric rule (metric, baseline, success and kill thresholds, guardrails) before work starts:
+
+```json
+{"primary": {"metric_slug": "STE-12", "direction": "increase", "unit": "%",
+             "baseline": {"value": 1, "measured_at": "2026-11-26", "source": "get_metrics"},
+             "target": 4, "kill": 1},
+ "guardrails": [{"metric": "Error rate", "direction": "decrease", "ceiling": 0.02}],
+ "owner": "vega@example.com", "due_date": "2027-01-15", "window": {"length_days": 28}}
+```
+
+- `metric` is a label; `metric_slug` binds a metric of the project (its name fills `metric`). `direction` is `increase` or `decrease`.
+- Numbers (baseline, target, kill, tolerances) must be numbers; dates are ISO.
+- Guardrail tolerances: `tolerance_value`, `ceiling`, `floor` or `failure_count_ceiling`.
+- A block with parts missing is saved as a draft. The response's `experiment_registration` lists `missing`; it is `complete` with primary metric, direction, baseline, target, kill and one guardrail with a tolerance. `window` is optional for goals.
+- The description stays free text next to the block.
+- `computed` is Stella's advisory verdict (below). Stella writes it; a value you send is ignored and listed in `experiment_registration.ignored_keys`, so you can send back the block `get_goals` returned.
+
+**Computed verdict and weekly review** (read tools, only while the project flag `experiment-review` is on)
+
+When `primary.metric_slug` (and the guardrails' `metric_slug`) bind project metrics, Stella computes a verdict from their latest `record_metric_value` values after each new value and at least daily, and stores it as `experiment.computed` on goals and on tasks. Verdicts: `verified` (target met, guardrails hold, window long enough), `killed` (at or past kill, or a guardrail broken), `continue`, `needs_decision` (unbound, incomplete, data older than 48 h, or decision date passed). `maps_to` names the matching `experiment_set_outcome` verdict. It is advisory: it never sets an outcome, closes or reverts anything.
+
+- `get_experiment_verdict(project_key, subject)`: one goal or task slug, computed now: `verdict`, `maps_to`, `reasons`, `primary` (baseline, current, target, kill, `delta_vs_target`), `guardrails` (`holds`), `data_as_of`, `decision_date`, `days_left`, `change_vs_last_week`.
+- `get_weekly_review(project_key, week?)`: every active goal and experiment task as such rows, "needs decision" first, plus `coverage` (share with a complete, bound block and a fresh verdict), `active_count`, `unbound_count`, `no_block_count`. `week="YYYY-Www"` returns a past week's snapshot. The same review is the page `/experiments/review/`.
+
+**update_goal(slug, ...)**
+All create_goal params + `status`, `progress`, `add_*_slugs`, `remove_*_slugs`. An omitted argument leaves the goal unchanged. `experiment` replaces the stored block (`{}` removes it).
+
+**delete_goal(slug, force=False)**
+Set `force=True` to delete children/key_results.
+
+---
+
+## Metrics
+
+Metrics hold values over time, e.g. an experiment's metric, its baseline and every later measurement. Each recorded value is its own point in time; nothing is overwritten. Writes are attributed to the calling account (`owner`, `ActionLog`), so an agent's writes count as agent writes in `get_agent_activity`.
+
+**create_metric()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| name | Yes | str | Unique in the project (case-insensitive), max 100 chars |
+| unit | No | str | e.g. `%`, `ms`, `users` (max 50 chars) |
+| description | No | str | What is measured and how |
+| title | No | str | Display title (defaults to name) |
+| metric_type | No | str | MetricType name; default `custom` (values recorded manually or by an agent). Others (`nps`, `csat`, ...) are calculated from sources |
+| target_value | No | float | Target |
+| owner_email | No | str | A project member; default is the calling account |
+| goal_slug | No | str | Assign the metric to a goal (shows up in `get_goals`) |
+| key_result_id | No | int | Assign to a key result (id from `get_goals`) |
+
+Returns id (slug), name, title, unit, metric_type, target_value, owner, goal_slugs, key_result_ids.
+
+**record_metric_value()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| metric_slug | Yes | str | Metric slug from `create_metric` / `get_metrics` |
+| value | Yes | float | The measured value |
+| measured_at | No | str | ISO 8601 timestamp **with timezone** (`2026-11-21T09:00:00Z`); default now. Backdating is fine |
+| source | No | str | Free-text provenance (query, script, dashboard) |
+| notes | No | str | Context, e.g. `2 of 3 experiments` |
+| source_slug | No | str | Link a Stella source of the same project |
+
+Returns the point (`value`, `measured_at`, `source`, `notes`, `recorded_by`) plus the metric's `current_value`, `previous_value` and `value_change` (the two latest values by `measured_at`) and `value_count`.
+
+**get_metrics(metric_slug=None, goal_slug=None, include_history=False, history_limit=100, metric_types=None, auto_generated=None)**
+Returns metrics with id, name, title, description, unit, metric_type, auto_generated, owner, target_value, current_value, previous_value, value_change, latest_measured_at, value_count, goal_slugs, key_result_ids. Caller-defined metrics (custom KPIs, NPS, ...) come first, then the auto-provisioned touchpoint/interaction metrics (`views`, `visitors`, `engagement`, `starts`, `completions`, `events`), each group by name. `auto_generated=False` lists only the caller-defined KPIs (use it for a first inventory), `True` only the auto ones; the default lists all. `metric_types=["custom"]` restricts to those metric type names. `goal_slug` returns the metrics assigned to the goal or its key results. Filters combine. `current_value` / `previous_value` / `value_change` come from the two latest measurements by `measured_at`; `value_count` counts all measurements (a calculated metric's last-7/30-day aggregates are not measurements and are neither counted nor listed). `include_history=True` adds `values` (the latest `history_limit` measurements, oldest first; default 100, max 1000), `history_returned` (how many are listed) and `history_truncated` (true when `value_count` is larger: pass a higher `history_limit` for the older ones).
+
+**update_metric(metric_slug, ...)**
+Fixes a metric without touching its recorded values. Leave a parameter out (`null`) to keep the current value. Same permission model as `create_metric` (project member with `mcp:write`); a metric with per-entity permissions also needs the change bit.
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| metric_slug | Yes | str | Metric slug from `create_metric` / `get_metrics` |
+| name | No | str | New name, still unique in the project (case-insensitive), max 100 chars |
+| title | No | str | Display title; `""` falls back to the name |
+| description | No | str | `""` clears it |
+| unit | No | str | Max 50 chars; `""` clears it |
+| target_value | No | float | New target |
+| clear_target_value | No | bool | `true` removes the target (not together with `target_value`) |
+| metric_type | No | str | MetricType name |
+| owner_email | No | str | A project member |
+| goal_slugs | No | list[str] | Replace all goal assignments (`[]` removes them) |
+| add_goal_slugs / remove_goal_slugs | No | list[str] | Add / remove single goal assignments (not together with `goal_slugs`) |
+| key_result_ids | No | list[int] | Replace all key result assignments (`[]` removes them) |
+| add_key_result_ids / remove_key_result_ids | No | list[int] | Add / remove single key result assignments (not together with `key_result_ids`) |
+
+Returns the metric as `get_metrics` does, plus `changed_fields`. Each field change saves a new metric version (history in the UI); assignments to other objects (e.g. touchpoints) are left alone.
+
+**delete_metric(metric_slug)**
+Deletes the metric with all its recorded values and assignments; this cannot be undone and there is no archive. Use it for a metric created in the wrong project or by mistake; fix anything else with `update_metric`. Needs the entity's delete bit when per-entity permissions are set. Returns `{id, deleted, deleted_value_count}`.
+
+---
+
+## Insights
+
+**get_insights(source_slug=None)**
+Returns all insights with: id, title, summary, type, status, mandatory, opportunity_slugs, solution_slugs
+
+**create_insight()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| title | Yes | str | Insight title |
+| summary | No | str | Brief summary |
+| description | No | str | Detailed description |
+| insight_type | No | str | InsightType name. Defaults: `pain`, `gain` (observations), `theory` (hypothesis to test; the default), `idea`, `question`. Organizations may add their own. |
+| experience_impact | No | float | -2.0 to 2.0 |
+| persona_slugs | No | list[str] | Link to personas |
+| interaction_slugs | No | list[str] | Link to interactions |
+| touchpoint_slugs | No | list[str] | Link to touchpoints |
+| source_slugs | No | list[str] | Link to sources |
+| tag_names | No | list[str] | Create/link tags |
+
+**update_insight(slug, ...)**
+All create params + `status`, `weight`, `emoji`, `add_*_slugs`, `remove_*_slugs`, `related_insight_slugs`
+
+**delete_insight(slug)**
+
+---
+
+## Opportunities
+
+**get_opportunities()**
+Returns all opportunities with: id, title, summary, type, status, insight_slugs
+
+**create_opportunity()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| title | Yes | str | Opportunity title |
+| summary | Yes | str | Brief summary |
+| description | Yes | str | Detailed description |
+| insight_slugs | Yes | list[str] | Link to insights |
+
+**update_opportunity(slug, ...)**
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| title, summary, description | str | Basic fields |
+| status | str | OpportunityStatus name |
+| opportunity_type | str | OpportunityType name |
+| value_customer_score | float | Customer value score |
+| value_business_score | float | Business value score |
+| effort | int | Effort level |
+| insight_slugs | list[str] | Replace linked insights |
+| add_insight_slugs | list[str] | Add to linked insights |
+| remove_insight_slugs | list[str] | Remove from linked insights |
+| tag_names | list[str] | Set tags |
+
+**delete_opportunity(slug)**
+
+---
+
+## Solutions
+
+**get_solutions()**
+Returns all solutions with: id, title, summary, type, status, opportunity_slugs, acceptance_criteria, source_slugs, insight_slugs
+
+**get_solution(slug)**
+Full details, including interaction/touchpoint/opportunity/insight/source/related-solution slugs, tag_names and task_slugs.
+
+**create_solution()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| title | Yes | str | Solution title |
+| summary | Yes | str | Brief summary |
+| description | Yes | str | Detailed description |
+| opportunity_slugs | Yes | list[str] | Link to opportunities (may be empty) |
+| acceptance_criteria | No | str | Markdown acceptance criteria |
+| source_slugs | No | list[str] | Link to sources |
+| insight_slugs | No | list[str] | Link insights directly (evidence for the solution) |
+
+A solution's insights are its direct insights plus the insights of its linked opportunities (linked automatically, as in the UI). The response lists them as `linked_insights`.
+
+**update_solution(slug, ...)**
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| title, summary, description | str | Basic fields |
+| status | str | SolutionStatus name |
+| solution_type | str | SolutionType name |
+| rating_desirability_score | float | DVF: Desirability |
+| rating_viability_score | float | DVF: Viability |
+| rating_feasibility_score | float | DVF: Feasibility |
+| complexity | int | Complexity level |
+| validation | float | Validation progress |
+| implementation | float | Implementation progress |
+| opportunity_slugs | list[str] | Replace linked opportunities |
+| add_opportunity_slugs | list[str] | Add to linked |
+| remove_opportunity_slugs | list[str] | Remove from linked |
+| source_slugs / add_source_slugs / remove_source_slugs | list[str] | Set/add/remove sources |
+| related_solution_slugs / add_… / remove_… | list[str] | Set/add/remove related solutions |
+| insight_slugs | list[str] | Replace the direct insights |
+| add_insight_slugs | list[str] | Add direct insights |
+| remove_insight_slugs | list[str] | Remove direct insights (an opportunity's insights stay while the opportunity is linked) |
+| tag_names | list[str] | Set tags |
+
+Mandatory direct insights must be validated before the solution can be approved.
+
+**delete_solution(slug)**
+
+---
+
+## Personas
+
+**get_personas()**
+Returns all personas with: id, name, title, summary, age, role, expertise, location, color
+
+**create_persona()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| name | Yes | str | Persona name |
+| title | Yes | str | Job title/role |
+| age | No | int | Age |
+| role | No | str | Role description |
+| expertise | No | str | Areas of expertise |
+| location | No | str | Geographic location |
+| goals | No | str | Persona goals |
+| dailies | No | str | Daily activities |
+| challenges | No | str | Key challenges |
+| preferred_tools | No | str | Tools they use |
+| description | No | str | Full description |
+| summary | No | str | Brief summary |
+| color | No | str (enum) | Lowercase color name: slate, gray, zinc, neutral, stone, red, orange, amber, yellow, lime, green, emerald, teal, cyan, sky, blue, indigo, violet, purple, fuchsia, pink, rose. Send it as a JSON string (`"blue"`); any case works, legacy integers are still accepted |
+
+**update_persona(slug, ...)**
+All create_persona params.
+
+**delete_persona(slug)**
+
+---
+
+## Decisions
+
+**get_decisions(project_key, decision_type?, status?)**
+Returns decisions with: id (slug), question, type, status, confidence, rationale, decided_at, opportunity_slugs, insight_slugs, chosen_solution_slugs, rejected_solution_slugs, tag_names
+
+Filter by `decision_type`: "go_no_go", "solution_selection", "prioritization"
+Filter by `status`: "open", "decided", "deferred"
+
+**create_decision()**
+| Parameter | Required | Type | Description |
+|-----------|----------|------|-------------|
+| project_key | Yes | str | Project key |
+| question | Yes | str | Decision question (max 500 chars) |
+| decision_type | Yes | str | go_no_go, solution_selection, prioritization |
+| opportunity_slugs | Yes | list[str] | At least one opportunity slug |
+| rationale | No | str | Decision rationale |
+| confidence | No | float | 0.0 to 1.0 |
+| status | No | str | Status name |
+| insight_slugs | No | list[str] | Link to insights |
+| chosen_solution_slugs | No | list[str] | Chosen solutions |
+| rejected_solution_slugs | No | list[str] | Rejected solutions |
+| tag_names | No | list[str] | Tags |
+| additional_properties | No | dict | Type-specific properties |
+
+**update_decision(project_key, slug, ...)**
+All create params + `add_*_slugs` / `remove_*_slugs` for all M2M fields (opportunity, insight, chosen_solution, rejected_solution).
+
+**create_decision_board(project_key, decision_slugs, title?, share?, expires_at?, metadata?)**
+Creates a shareable decision board presentation. Returns: `{ board_id, board_slug, title, share_url, token }`
