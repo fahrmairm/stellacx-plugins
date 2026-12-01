@@ -5,8 +5,9 @@ Tool reference for the innovation funnel entities. Part of the `stella-mcp` skil
 ## Goals
 
 **get_goals()**
-Returns all goals with: id, title, summary, type, status, priority, progress, parent_slug, opportunity_slugs, solution_slugs, tag_names, key_results_count, `key_results` (each with id, title, `metric` free text, target/current value, progress, ..., `metrics`) and `metrics`.
+Returns all goals with: id, slug (the same value as id, e.g. `STE-87`), object_id, app_label (`goals`), model (`goal`), url (the goal's page), title, summary, type, status, priority, progress, parent_slug, opportunity_slugs, solution_slugs, tag_names, key_results_count, `key_results` (each with id, title, `metric` free text, target/current value, progress, ..., `metrics`) and `metrics`.
 `metrics` (on the goal and on each key result) lists the assigned Stella metrics as `{slug, name, unit, current_value, latest_measured_at, value_count}`; read the full history with `get_metrics(include_history=True)`.
+`object_id`, `app_label` and `model` are the comment target: `create_comment(app_label="goals", model="goal", object_id=...)`, or pass the goal's `slug` instead of `object_id`. `create_goal` and `update_goal` return the same identity fields (`id`, `slug`, `object_id`, `app_label`, `model`, `url`).
 Each goal also returns `experiment` (its metric block, or `null`) and `experiment_registration` (`{complete, missing}`, or `null`).
 Each key result returns `has_recorded_value` (an assigned metric has a value; a recorded 0 counts) and `baseline_status`: `recorded`, `deferred` (marked "no baseline yet", with `baseline_deferred_reason`) or `missing`. `key_results_without_value` counts the goal's deferred and missing key results.
 
@@ -85,12 +86,12 @@ Metrics hold values over time, e.g. an experiment's metric, its baseline and eve
 | goal_slug | No | str | Assign the metric to a goal (shows up in `get_goals`) |
 | key_result_id | No | int | Assign to a key result (id from `get_goals`) |
 
-Returns id (slug), name, title, unit, metric_type, target_value, owner, goal_slugs, key_result_ids.
+Returns id (slug), name, title, url (absolute link to the metric's page), unit, metric_type, target_value, owner, goal_slugs, key_result_ids.
 
 **record_metric_value()**
 | Parameter | Required | Type | Description |
 |-----------|----------|------|-------------|
-| metric_slug | Yes | str | Metric slug from `create_metric` / `get_metrics` |
+| metric_slug | Yes | str | The metric's key (`id` from `create_metric` / `get_metrics`, e.g. `STE-12`) or its name |
 | value | Yes | float | The measured value |
 | measured_at | No | str | ISO 8601 timestamp **with timezone** (`2026-11-21T09:00:00Z`); default now. Backdating is fine |
 | source | No | str | Free-text provenance (query, script, dashboard) |
@@ -100,13 +101,13 @@ Returns id (slug), name, title, unit, metric_type, target_value, owner, goal_slu
 Returns the point (`value`, `measured_at`, `source`, `notes`, `recorded_by`) plus the metric's `current_value`, `previous_value` and `value_change` (the two latest values by `measured_at`) and `value_count`.
 
 **get_metrics(metric_slug=None, goal_slug=None, include_history=False, history_limit=100, metric_types=None, auto_generated=None)**
-Returns metrics with id, name, title, description, unit, metric_type, auto_generated, owner, target_value, current_value, previous_value, value_change, latest_measured_at, value_count, goal_slugs, key_result_ids. Caller-defined metrics (custom KPIs, NPS, ...) come first, then the auto-provisioned touchpoint/interaction metrics (`views`, `visitors`, `engagement`, `starts`, `completions`, `events`), each group by name. `auto_generated=False` lists only the caller-defined KPIs (use it for a first inventory), `True` only the auto ones; the default lists all. `metric_types=["custom"]` restricts to those metric type names. `goal_slug` returns the metrics assigned to the goal or its key results. Filters combine. `current_value` / `previous_value` / `value_change` come from the two latest measurements by `measured_at`; `value_count` counts all measurements (a calculated metric's last-7/30-day aggregates are not measurements and are neither counted nor listed). `include_history=True` adds `values` (the latest `history_limit` measurements, oldest first; default 100, max 1000), `history_returned` (how many are listed) and `history_truncated` (true when `value_count` is larger: pass a higher `history_limit` for the older ones).
+`metric_slug` takes the metric's key or its name (the key wins; a name shared by several metrics is refused with their keys, `title` never matches). Returns metrics with id, name, title, url (absolute link to the metric's page), description, unit, metric_type, auto_generated, owner, target_value, current_value, previous_value, value_change, latest_measured_at, value_count, goal_slugs, key_result_ids. Caller-defined metrics (custom KPIs, NPS, ...) come first, then the auto-provisioned touchpoint/interaction metrics (`views`, `visitors`, `engagement`, `starts`, `completions`, `events`), each group by name. `auto_generated=False` lists only the caller-defined KPIs (use it for a first inventory), `True` only the auto ones; the default lists all. `metric_types=["custom"]` restricts to those metric type names. `goal_slug` returns the metrics assigned to the goal or its key results. Filters combine. `current_value` / `previous_value` / `value_change` come from the two latest measurements by `measured_at`; `value_count` counts all measurements (a calculated metric's last-7/30-day aggregates are not measurements and are neither counted nor listed). `include_history=True` adds `values` (the latest `history_limit` measurements, oldest first; default 100, max 1000), `history_returned` (how many are listed) and `history_truncated` (true when `value_count` is larger: pass a higher `history_limit` for the older ones).
 
 **update_metric(metric_slug, ...)**
 Fixes a metric without touching its recorded values. Leave a parameter out (`null`) to keep the current value. Same permission model as `create_metric` (project member with `mcp:write`); a metric with per-entity permissions also needs the change bit.
 | Parameter | Required | Type | Description |
 |-----------|----------|------|-------------|
-| metric_slug | Yes | str | Metric slug from `create_metric` / `get_metrics` |
+| metric_slug | Yes | str | The metric's key (`id` from `create_metric` / `get_metrics`, e.g. `STE-12`) or its name |
 | name | No | str | New name, still unique in the project (case-insensitive), max 100 chars |
 | title | No | str | Display title; `""` falls back to the name |
 | description | No | str | `""` clears it |
@@ -123,14 +124,14 @@ Fixes a metric without touching its recorded values. Leave a parameter out (`nul
 Returns the metric as `get_metrics` does, plus `changed_fields`. Each field change saves a new metric version (history in the UI); assignments to other objects (e.g. touchpoints) are left alone.
 
 **delete_metric(metric_slug)**
-Deletes the metric with all its recorded values and assignments; this cannot be undone and there is no archive. Use it for a metric created in the wrong project or by mistake; fix anything else with `update_metric`. Needs the entity's delete bit when per-entity permissions are set. Returns `{id, deleted, deleted_value_count}`.
+`metric_slug` is the key or the name, as everywhere. Deletes the metric with all its recorded values and assignments; this cannot be undone and there is no archive. Use it for a metric created in the wrong project or by mistake; fix anything else with `update_metric`. Needs the entity's delete bit when per-entity permissions are set. Returns `{id, deleted, deleted_value_count}`.
 
 ---
 
 ## Insights
 
-**get_insights(source_slug=None)**
-Returns all insights with: id, title, summary, type, status, mandatory, opportunity_slugs, solution_slugs
+**get_insights(source_slug=None, account_slug=None)**
+Returns all insights with: id, title, summary, type, status, mandatory, account, opportunity_slugs, solution_slugs. `account` (`slug`, `name`, `url` or null) is derived from the insight's sources: the one customer account they are linked to (sources without an account are ignored; different accounts give null). `account_slug` (`A-…`) keeps the insights with that account. `create_insight` / `update_insight` return `account` too.
 
 **create_insight()**
 | Parameter | Required | Type | Description |

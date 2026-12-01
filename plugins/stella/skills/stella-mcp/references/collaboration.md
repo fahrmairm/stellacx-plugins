@@ -42,9 +42,9 @@ Appends content to existing note (fails if not found). `note_id_or_title` accept
 
 ---
 
-## Wiki document pages (people, own credential)
+## Wiki document pages (own credential)
 
-Document pages (`kind=document`, e.g. a PRD) belong to people. These tools act as the authenticated user. Accounts with an `AgentProfile` in the project (and non-owners while the project is in review mode) cannot save directly: their section edits become suggestions that an editor accepts or declines, and agents cannot create documents.
+Document pages (`kind=document`, e.g. a PRD or an agent's weekly report) belong to their owner. These tools act as the authenticated user: project members with write access, people and agent accounts alike, may create and import them; read-only credentials, non-members and the wiki agent are refused. An agent saves directly on pages it owns; on other pages agents (and non-owners while the project is in review mode) only suggest: their section edits become suggestions that an editor accepts or declines. Payloads carry `owner_kind` and, for an external agent, `owner_sponsor_email`. Knowledge pages stay the wiki agent's.
 
 **get_wiki_page(project_key, slug_or_title, include_content?, heading_path?)** — page, outline, and with `heading_path` one section's body.
 
@@ -54,14 +54,26 @@ Document pages (`kind=document`, e.g. a PRD) belong to people. These tools act a
 
 **upload_wiki_document_image(project_key, slug_or_title, upload_id?, image_base64?, filename?, alt?)** — store a PNG/JPEG/GIF/WebP (max 5 MB, no SVG) with a document page; allowed for anyone who may edit or suggest edits. Exactly one of `upload_id` (from `request_upload_url`, preferred) or `image_base64` (small images only; raw base64 needs `filename`). Returns `{id, page, slug, url, alt, markdown}`; put `markdown` (`![alt](url)`) into a section with `replace_wiki_document_section`.
 
+## Project playbooks (wiki documents as skills)
+
+A playbook is a how-to for recurring work (steps, what counts as good), written as a document page and linking knowledge pages with `[[Title]]`. Every agent run in the project sees its name and description and loads it when the work calls for it; MCP clients with the skills extension get it as `skill://stella/<KEY>/<name>/SKILL.md` (`skills/list`, `skills/get`). The page stays the place to edit it: each use pins the page's current version, and linked pages are references, never copies.
+
+**get_playbooks(project_key, include_disabled?)** *(read)* — playbooks with `uri`, source `document`, pinned `version` and `references`; `error` when the page was archived.
+
+**register_playbook(project_key, document, name, description?, enabled?)** *(write)* — make a document page a playbook (`name`: lowercase, digits, hyphens) or update one; `description` says when to use it. Project members with write access only.
+
+To propose a playbook change from a verified experiment, suggest the section edit on the playbook's page (`replace_wiki_document_section`) and name the experiment task's slug in `change_summary`: the page owner adopts it or not.
+
 ---
 
 ## Comments
 
 Comments are threaded and scoped to any project entity via Django's content type system.
 
-**list_comments(project_key, app_label, model, object_id, include_deleted?)**
-Returns nested comment tree. Example: `list_comments(project_key="STE", app_label="insights", model="Insight", object_id=42)`
+Name the target with `app_label` and `model` (lowercase, as `get_goals` / `get_tasks` return them) plus **either** its numeric `object_id` **or** its project-scoped `slug` (e.g. `STE-87`), never both. A slug is only looked up on that model in this project, never across models; an unknown slug is refused and nothing is created.
+
+**list_comments(project_key, app_label, model, object_id? | slug?, include_deleted?)**
+Returns nested comment tree plus the target's `object_id` and `slug`. Examples: `list_comments(project_key="STE", app_label="insights", model="insight", object_id=42)`, `list_comments(project_key="STE", app_label="goals", model="goal", slug="STE-87")`
 
 **create_comment()**
 | Parameter | Required | Type | Description |
@@ -69,8 +81,9 @@ Returns nested comment tree. Example: `list_comments(project_key="STE", app_labe
 | project_key | Yes | str | Project key |
 | app_label | Yes | str | Django app label (e.g., "insights") |
 | model | Yes | str | Model name (e.g., "Insight") |
-| object_id | Yes | int | Target object ID |
 | body | Yes | str | Comment body (max 10000 chars) |
+| object_id | One of object_id / slug | int | Target object ID |
+| slug | One of object_id / slug | str | Target's project-scoped slug (e.g. a goal `STE-87`), resolved on `app_label.model` only |
 | parent_id | No | int | Parent comment ID (for replies) |
 | agent_email | No | str | Agent email (author). If supplied, it must match the authenticated MCP user; scheduled/background agents that do not know that identity should omit it and let MCP attribute the comment. |
 
@@ -104,8 +117,8 @@ each artifact has entity permissions, versions, anchored comment threads (with l
 and view analytics. Artifacts in a workspace's shared (core) project are visible workspace-wide.
 Use this instead of claude.ai sharing when the user wants to share with their team via Stella.
 
-Stella runs artifacts in a sandbox. A version is **one HTML document** (`html_content`) or **a page with its
-files** (`files`, or a `.zip` via `upload_id`): with several files, `index.html` (or `entry_path`) is the entry
+Stella runs artifacts in a sandbox. A version is **one HTML document** (`html_content`), **a Markdown document**
+(`markdown_content`, see below) or **a page with its files** (`files`, or a `.zip` via `upload_id`): with several files, `index.html` (or `entry_path`) is the entry
 page and relative paths, module imports, CSS `url()` and `fetch("data.json")` of the artifact's own files work
 as written (max 200 files, 5 MB each, 20 MB in total). Network requests to anything else are blocked. Rules:
 
@@ -118,6 +131,13 @@ as written (max 200 files, 5 MB each, 20 MB in total). Network requests to anyth
 - libraries from cdnjs, jsdelivr, unpkg, esm.sh or the Tailwind CDN, fonts from Google Fonts;
 - all data embedded in the page or shipped as files of the artifact (other fetch/XHR/WebSocket targets are blocked).
 
+**Markdown** (a weekly report, a write-up): pass it as `markdown_content` instead of converting it to HTML.
+Stella renders it into a styled page (headings, tables, fenced code, footnotes, links) and keeps the Markdown as
+`source.md` of the version, so republish with `artifact_id` and new `markdown_content` to update it. A `.md`
+file also works as the entry of `files` (`entry_path`, or the only `.md` file when there is no HTML page;
+relative images resolve against the other files) and as a `.md` upload. Raw HTML in the Markdown is sanitized
+like wiki Markdown: `<script>`, `<iframe>`, `style` and `on*` attributes are removed.
+
 `publish_artifact` rejects pages that reference missing files (or files missing from the bundle), React components without a page, and module
 imports without an import map, with a message saying what to fix. `warnings` in the result list resources the
 sandbox will block.
@@ -128,9 +148,10 @@ sandbox will block.
 | project_key | Yes | str | Project key |
 | title | Yes | str | Artifact title |
 | html_content | One of | str | Complete self-contained HTML document (max 5 MB) |
+| markdown_content | One of | str | A Markdown document, rendered into a styled page; the source is kept as `source.md` |
 | files | One of | list[dict] | Several files: `[{"path": "index.html", "content": "…"}, {"path": "img/a.png", "content": "<base64>", "encoding": "base64"}]` |
-| upload_id | One of | str | From `request_upload_url`: a large HTML file or a `.zip` of the files |
-| entry_path | No | str | Entry page of a multi-file artifact (default `index.html`, or the only HTML file) |
+| upload_id | One of | str | From `request_upload_url`: a large HTML file, a `.md` file or a `.zip` of the files |
+| entry_path | No | str | Entry page of a multi-file artifact (default `index.html`, or the only HTML file, or the only `.md` file); a `.md` entry is rendered into `index.html` next to it |
 | artifact_id | No | int | Publish a new version of this artifact (same URL, comments kept) |
 | access | No | str | New artifacts only: `inherit` (default), `owner_only`, `group_edit`, `everyone_edit`, `private` |
 | share_with_emails | No | list[str] | Grant read access to these organization members |

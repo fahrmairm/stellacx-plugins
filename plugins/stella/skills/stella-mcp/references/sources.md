@@ -4,8 +4,8 @@ Tool reference for ingested data and the evidence chain. Part of the `stella-mcp
 
 ## Sources
 
-**get_sources(category?, media_type?)**
-Returns sources with: id, title, description, summary, media_type, category, connector_type, is_virtual, tag_names
+**get_sources(category?, media_type?, content_id?, account_slug?, participant_slug?)**
+Returns sources with: id, title, summary, media_type, category, parent_slug, tag_names, connector_type, `account` (`slug`, `name`, `url` or null) and `participants` (`slug`, `name`, `email`, `url`). `account_slug` (`A-…`) / `participant_slug` (`C-…`) filter to one account's sources or the sources a person took part in.
 
 **create_source()**
 | Parameter | Required | Type | Description |
@@ -20,9 +20,20 @@ Returns sources with: id, title, description, summary, media_type, category, con
 | connector_type | No | str | Connector type name |
 | connector_config | No | dict | Connector configuration |
 | tag_names | No | list[str] | Create/link tags |
+| account_slug | No | str | Customer account the source is about (`A-…`) |
+| participant_slugs | No | list[str] | People who took part (`C-…`, customers) |
+| participant_emails | No | list[str] | Same, by email (must match exactly one person in the project) |
+
+**Account and participants** (also on `create_source_from_upload`, `create_source_from_url`, `create_source_from_content`): a person is a customer (`C-…`), a company an account (`A-…`). Participants must already be members of the account; a non-member is refused by name, never added (add them with `update_account` first). Without `account_slug` the participants' one shared account is used; if they belong to different accounts or none, pass `account_slug`. Results carry `account` and `participants`.
+
+```python
+create_source_from_upload(project_key="DPP", upload_id=upload_id, title="Demo session 3 (anonymised)",
+                          account_slug="A-4", participant_slugs=["C-12", "C-15"])
+get_sources(project_key="DPP", account_slug="A-4")
+```
 
 **update_source(slug, ...)**
-All create_source params except `connector_type`. Supports `connector_config` for partial updates (merges with existing config).
+All create_source params except `connector_type`. Supports `connector_config` for partial updates (merges with existing config). `account_slug=""` clears the account; `participant_slugs` / `participant_emails` replace the participants (`[]` clears), `add_participant_slugs` / `remove_participant_slugs` change them. A new account keeps the participants, so they must be its members too.
 
 ```python
 # Update source URL (connector_config merges with existing)
@@ -256,8 +267,8 @@ All create params (except topic_id/scratchpad) + `clear_cover_image`, `clear_doc
 
 Returns: `{ total, limit, offset, items: [...] }`
 
-**get_content_adoption(project_key, content_ids?, agent_email?)**
-Returns direct promotion and inspired-by adoption metrics for content. Supports explicit `content_ids` lookup or aggregate agent attribution via `agent_email`. Returns `{ project_key, total, direct_promoted, inspiring_any, inspiring_promoted, effective_adoption, effective_rate, items }`, where each item includes `content_id`, `title`, `direct_source_slugs`, and downstream `inspired_children` with source/touchpoint slugs.
+**get_content_adoption(project_key, content_ids?, agent_email?, summary_only?, limit?, offset?)**
+Returns direct promotion and inspired-by adoption metrics for content. Supports explicit `content_ids` lookup or aggregate agent attribution via `agent_email`. Start with `summary_only=true`: it returns only `{ project_key, total, direct_promoted, inspiring_any, inspiring_promoted, effective_adoption, effective_rate }`. Without it the response adds `limit`, `offset`, `next_offset` (`null` on the last page) and one page of `items` (default 50, max 100: a call without `limit` returns only the first 50 items), where each item includes `content_id`, `title`, `direct_source_slugs`, and downstream `inspired_children` with source/touchpoint slugs. The aggregates always cover all target content, never just the current page.
 
 **Unprocessed backlog (wiki agent):**
 `list_contents(project_key="STE", topic_filter={"relevance_actual__isnull": true})`
@@ -345,6 +356,11 @@ verified_outcome and baseline; milestones with kind, title, status, due_date, ac
 usage (events, sessions, active_days, active_customers, active_customers_7d, last_seen, top_event_types,
 top_pages), feedback_count, activity_count and a newest-first timeline (`activity`, `feedback`, `usage` per
 member and day).
+`health_band` (green / yellow / red) filters by the computed health. `computed_health` is the advisory 0-100
+product-usage score of a customer account: score, band, capped, components with checks (recency, frequency, reach,
+breadth, trend), the 3 costliest reasons, trend (delta_7d, delta_14d) and facts; competitors and accounts without
+members or tracked usage get `score: null` and `reason_unscored`. It never replaces the manual `health`. Stella
+operators also get `stella_project_health` for accounts with `custom_fields["stella_project_keys"]`.
 
 **create_account(project_key, name, stage?, external_id?, owner_email?, start_date?, next_review_date?, description?, members?, goals?, milestones?, custom_fields?)**
 - stage: onboarding (default), adopting, value_realised, renewal_expansion, at_risk

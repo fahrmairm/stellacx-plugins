@@ -92,6 +92,8 @@ that is a person's relationship (someone at a rival). People join an account as 
 - `create_decision_board` *(write)* - Generate shareable decision presentation
 - `search_notes` / `get_backlinks` *(read)*, `journal` / `append_to_note` *(write)* - Note utilities
 - `search_wiki` / `get_wiki_page` *(read)* - Search and read the project wiki (no `agent_email`)
+- `get_playbooks` *(read)* / `register_playbook` *(write)* - Project playbooks: document pages served as skills to the project's agents (see `references/collaboration.md`)
+- `get_skill_version_scores` *(read)* - Outcome scores (n, mean, 95% interval) per version of a skill's runs, with a comparison of two versions
 - `get_customer_activities` *(read)* / `log_customer_activity` *(write)* - Customer activity tracking
 - `resolve_slug` *(read)* - Universal slug resolution across all entity types
 - `search_entities` *(read)* - Global search bar equivalent: fuzzy slug/title search across entity types, returns deep links
@@ -222,7 +224,7 @@ For Full access administration (organizations, members, agent MCP keys, workspac
 
 ## Project Context
 
-Every domain tool takes a `project_key` (e.g. `"STE"`). Call `list_projects` to see the projects, their keys and the scopes your credential has in each.
+Every domain tool takes a `project_key` (e.g. `"STE"`). Call `list_projects` to see the projects, their keys and the scopes your credential has in each. Task tools (and comments on a slug) may leave it out: `get_task(slug="STE-42")` takes the key from the slug.
 
 - Slug format: `{KEY}-{number}` (e.g. `STE-123`); customers use `C-{number}`, accounts `A-{number}`
 - Writes are attributed to the credential's user (every write is logged under it)

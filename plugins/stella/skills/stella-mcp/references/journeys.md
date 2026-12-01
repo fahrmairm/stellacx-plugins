@@ -104,7 +104,12 @@ Mappings name steps by 0-based index: `{baseline_step: 0, variant_step: 0, chang
 omit one side for a dropped/added step. Returns the compact comparison plus `baseline_steps`/`variant_steps` slugs.
 
 Pass `compact=true` to `get_journey_comparisons`, `create_journey_comparison` and `set_step_mappings` to get only
-id, slug, title, baseline/variant slugs, `mapping_count`, `change_kind_counts` and `validation_errors` (unmapped steps).
+id, slug, title, baseline/variant slugs, `applicability`, `mapping_count`, `change_kind_counts` and `validation_errors` (unmapped steps).
+
+**No equivalent in a variant:** when a product lacks the journey, do not map every baseline step as "removed".
+Pass `applicability="not_present"` (or `"not_applicable"`) and `applicability_reason` to `create_journey_comparison`,
+`update_journey_comparison` or `import_journey_comparison` (no mappings; the variant may have no steps). Such a
+comparison counts no mappings or open items and refuses `set_step_mappings`.
 
 ---
 
