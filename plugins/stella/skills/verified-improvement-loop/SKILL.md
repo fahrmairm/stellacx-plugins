@@ -40,7 +40,7 @@ Look for where the KPI is lost, and use evidence rather than opinion:
 - `get_touchpoints(project_key)` / `get_interactions(project_key)` for the step of the journey where people drop off;
 - `get_analytics_signals` / `query_analytics_events` when the project tracks events.
 
-Write the weak spot as a hypothesis: **"If we <change>, <metric> moves from <baseline> to <target>, because <reason>."**
+Write the weak spot as a hypothesis: **"If we <change>, <metric> moves from <baseline> to <target>, because <reason>."** A hypothesis lives on an insight or a solution, never on the task that makes the change: that task only carries a short done-check sized by its estimate (XS 1 h, S 24 h, M 72 h; `references/lifecycle.md`, "A task is not a hypothesis").
 <!-- stella-skill: scope=mcp:write -->
 Store it as a theory insight with `create_insight(project_key, title=<hypothesis>, insight_type="theory", summary=...)`. Its slug becomes `hypothesis_insight`, and the verdict will land there as evidence.
 <!-- /stella-skill -->
@@ -48,7 +48,7 @@ Store it as a theory insight with `create_insight(project_key, title=<hypothesis
 <!-- stella-skill: scope=mcp:write -->
 ## Step 3: Register the experiment (before the change)
 
-1. Create a task for the test: `create_task(project_key, title="Exp: <short hypothesis>", content_type="insight", content_slug=<hypothesis insight slug>, description=<3 lines: hypothesis, metric, target/kill>)`. Leave out `task_activity_name` for a change you make yourself (website copy, pricing, an email, a process). A coding task is only for code that Stella's coding agent ships.
+1. Create a task for the test, its own task, separate from the tasks that make the change (they may be its predecessors; it is never a predecessor itself): `create_task(project_key, title="Experiment: <short hypothesis>", content_type="insight", content_slug=<hypothesis insight slug>, description=<3 lines: hypothesis, metric, target/kill>)`. Leave out `task_activity_name` for a change you make yourself (website copy, pricing, an email, a process). A coding task is only for code that Stella's coding agent ships.
 2. Register the block with `update_task(project_key, slug, results={"experiment": {...}})`. Send the **whole** object every time, because `results` is merged one key deep. Use the template below; `references/examples.md` has two filled-in ones.
 3. Read `experiment_registration` in the response:
    - `complete: false`: `missing` lists what is left (`primary.metric`, `primary.baseline`, `primary.target`, `primary.kill`, a guardrail with a tolerance, `window.length_days`). Fill it in and send the block again. Incomplete blocks are stored as drafts.

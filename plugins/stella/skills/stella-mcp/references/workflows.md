@@ -159,7 +159,7 @@ create_insight(project_key="STE", insight_type="theory",
                title="Most 5xx errors come from deploy restarts")
 
 # 2. The task that runs the test, linked to what it tests; no dispatch
-create_task(project_key="STE", title="Exp: zero-downtime deploys cut 5xx",
+create_task(project_key="STE", title="Experiment: zero-downtime deploys cut 5xx",
             summary="If deploys are zero-downtime, weekly 5xx share drops 2.08% -> <0.2%. Kill >=1.0%. Guardrail: p95 +10% max.",
             content_type="insight", content_slug="STE-<theory>", dispatch=False)
 

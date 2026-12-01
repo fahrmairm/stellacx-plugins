@@ -8,6 +8,7 @@ Tool reference for the innovation funnel entities. Part of the `stella-mcp` skil
 Returns all goals with: id, title, summary, type, status, priority, progress, parent_slug, opportunity_slugs, solution_slugs, tag_names, key_results_count, `key_results` (each with id, title, `metric` free text, target/current value, progress, ..., `metrics`) and `metrics`.
 `metrics` (on the goal and on each key result) lists the assigned Stella metrics as `{slug, name, unit, current_value, latest_measured_at, value_count}`; read the full history with `get_metrics(include_history=True)`.
 Each goal also returns `experiment` (its metric block, or `null`) and `experiment_registration` (`{complete, missing}`, or `null`).
+Each key result returns `has_recorded_value` (an assigned metric has a value; a recorded 0 counts) and `baseline_status`: `recorded`, `deferred` (marked "no baseline yet", with `baseline_deferred_reason`) or `missing`. `key_results_without_value` counts the goal's deferred and missing key results.
 
 **create_goal()**
 | Parameter | Required | Type | Description |
@@ -23,7 +24,7 @@ Each goal also returns `experiment` (its metric block, or `null`) and `experimen
 | opportunity_slugs | No | list[str] | Link to opportunities |
 | solution_slugs | No | list[str] | Link to solutions |
 | tag_names | No | list[str] | Create/link tags |
-| key_results | No | list[dict] | Fields: title (required), summary, description, metric, target_value, current_value, progress, target_value_type (NUMBER, PERCENTAGE, CURRENCY, BOOLEAN, RATING), measurement_frequency (DAILY, WEEKLY, MONTHLY, QUARTERLY, YEARLY, CUSTOM), result_type (OUTCOME, PROCESS), start_date, end_date, rank, custom_fields, additional_properties. There is no `unit`: use target_value_type, or name the unit in `metric` |
+| key_results | No | list[dict] | Fields: title (required), summary, description, metric, target_value, current_value, progress, target_value_type (NUMBER, PERCENTAGE, CURRENCY, BOOLEAN, RATING), measurement_frequency (DAILY, WEEKLY, MONTHLY, QUARTERLY, YEARLY, CUSTOM), result_type (OUTCOME, PROCESS), start_date, end_date, rank, custom_fields, additional_properties, plus `baseline` or `no_baseline_reason` (below). There is no `unit`: use target_value_type, or name the unit in `metric` |
 | experiment | No | dict | The goal's metric block (below) |
 
 Every invalid value is refused with the field and its valid values (goal types, statuses, priorities, key result fields and choices, experiment keys and directions, project metric slugs). Nothing falls back to a default.
@@ -40,8 +41,10 @@ Every invalid value is refused with the field and its valid values (goal types, 
 
 - `metric` is a label; `metric_slug` binds a metric of the project (its name fills `metric`). `direction` is `increase` or `decrease`.
 - Numbers (baseline, target, kill, tolerances) must be numbers; dates are ISO.
+- `kill` is continuous: the verdict is `killed` as soon as the metric is at or past it. For a mid-course rule such as "kill if EUDR parity is below 50 % by 15 Mar", use a dated kill checkpoint instead of `kill: -1`:
+  `"kill_checkpoints": [{"by": "2027-03-15", "must_reach": 50, "note": "EUDR parity"}]`. It kills only after the end of `by` when the metric has not reached `must_reach` (for `decrease`: is still above it). A checkpoint can check another metric of the project than the primary one: add its `metric_slug` (and `direction`, default the primary's), e.g. `{"by": "2026-12-18", "must_reach": 1, "metric_slug": "DC3-200", "note": "written pilot commitment"}`. Add `"kill_trajectory": "linear"` to also kill when the metric falls behind the line from the baseline through the checkpoints. The weekly review shows the next checkpoint.
 - Guardrail tolerances: `tolerance_value`, `ceiling`, `floor` or `failure_count_ceiling`.
-- A block with parts missing is saved as a draft. The response's `experiment_registration` lists `missing`; it is `complete` with primary metric, direction, baseline, target, kill and one guardrail with a tolerance. `window` is optional for goals.
+- A block with parts missing is saved as a draft. The response's `experiment_registration` lists `missing`; it is `complete` with primary metric, direction, baseline, target, kill (or a kill checkpoint) and one guardrail with a tolerance. `window` is optional for goals.
 - The description stays free text next to the block.
 - `computed` is Stella's advisory verdict (below). Stella writes it; a value you send is ignored and listed in `experiment_registration.ignored_keys`, so you can send back the block `get_goals` returned.
 
@@ -54,6 +57,11 @@ When `primary.metric_slug` (and the guardrails' `metric_slug`) bind project metr
 
 **update_goal(slug, ...)**
 All create_goal params + `status`, `progress`, `add_*_slugs`, `remove_*_slugs`. An omitted argument leaves the goal unchanged. `experiment` replaces the stored block (`{}` removes it).
+
+**Key result baselines.** Give every key result its first value when you create it: `baseline` (a number; **0 is a valid baseline**) is recorded as a measurement on the key result's metric (a `custom` metric named after the key result is created when it has none). When the data does not exist yet, pass `no_baseline_reason` instead: no value is written and the key result stays flagged as unmeasured. Never invent a value. A key result with neither is still created; the result then lists it in `baseline_prompt` (`{message, key_results: [{key_result_id, title}]}`). `update_goal(key_results=...)` takes the same fields (and replaces all key results).
+
+**set_key_result_baseline(key_result_id, value=None, measured_at=None, source=None, notes=None, no_baseline_reason=None)**
+Records an existing key result's first value, or marks it "no baseline yet". Pass exactly one of `value` / `no_baseline_reason`. Returns the key result as `get_goals` lists it. Later measurements go to its metric with `record_metric_value`.
 
 **delete_goal(slug, force=False)**
 Set `force=True` to delete children/key_results.

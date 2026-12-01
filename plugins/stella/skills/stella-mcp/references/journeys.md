@@ -78,7 +78,13 @@ Defaults when omitted:
   `persona_slugs` and `personas_inherited`.
 
 **update_interaction(slug, ...)**
-All create params + `status`, `add_*_slugs`, `remove_*_slugs`
+All create params + `status`, `add_*_slugs`, `remove_*_slugs`, plus:
+- `storyboard_image_upload_id`: the step's storyboard image (Storyboard row of the journey board, not a
+  touchpoint screenshot). `request_upload_url(max_files=N)`, POST the images, then one call per step with
+  `{token}:{index}` or `{token}:{filename}`. Image of at most 5 MB; each id works once.
+- `clear_storyboard_image=true`: remove it (not with an upload id).
+The result (and each `get_interactions` item) has `pk`, `url` (journey board link, `?focus=<pk>` for a step)
+and `storyboard_image` (URL or null); `id` stays the slug.
 
 **delete_interaction(slug, force=False)**
 Set `force=True` to delete children.

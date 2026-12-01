@@ -275,6 +275,11 @@ Creates a ContentDisposition marking the content as archived.
 
 ## Customers
 
+A customer is a person. A company, organization, competitor or school is an account (`create_account`, see
+[Customer accounts](#customer-accounts)), even with no members yet; never create a company as a customer, not even
+with `customer_type="competitor"`. `create_customer` refuses a company-like name (legal form such as GmbH or Inc,
+or a one-word name with the competitor type) that has no email, phone, linkedin_url or anonymous_id.
+
 **get_customers(project_key, customer_type?, status?, stage?, limit?, account_slug?)**
 Returns customers with: id (slug), name, display_name, email, phone, linkedin_url, title, company_name, company_url, persona_slug, stage, customer_type, status, tag_names, owner_email, account (`{slug, name, role}` or null). `account_slug` lists only that account's members.
 
@@ -282,18 +287,18 @@ Returns customers with: id (slug), name, display_name, email, phone, linkedin_ur
 | Parameter | Required | Type | Description |
 |-----------|----------|------|-------------|
 | project_key | Yes | str | Project key |
-| name | No | str | Customer name |
+| name | No | str | The person's name |
 | email | No | str | Email address |
 | phone | No | str | Phone number |
 | linkedin_url | No | str | LinkedIn URL |
 | title | No | str | Job title |
-| company_name | No | str | Company name |
-| company_url | No | str | Company website URL |
+| company_name | No | str | The person's employer (not a company record) |
+| company_url | No | str | The employer's website URL |
 | anonymous_id | No | str | Anonymous identifier |
 | persona_slug | No | str | Persona slug to link |
 | stage | No | str | Interaction stage name |
 | origin_source_slug | No | str | Source slug for origin |
-| customer_type | No | str | Customer type name (default used) |
+| customer_type | No | str | The person's relationship: lead, customer, partner, advocate, competitor (someone at a rival); default used |
 | status | No | str | Status name (default used) |
 | description | No | str | Description |
 | tag_names | No | list[str] | Tag names |
@@ -327,8 +332,8 @@ Returns activity entries with: id, occurred_at, direction, channel, summary, con
 
 ### Customer accounts
 
-An account groups customers of the project (the end users of the product the project is about), e.g. a company,
-a school or a billing account. It holds the customer-success state; usage, feedback and activities come from the
+An account is a company, organization, competitor or school, e.g. a customer company, a school, a billing account
+or a competitor being watched. It may have no members yet; the project's people (customers) join it as members. It holds the customer-success state; usage, feedback and activities come from the
 members' existing data: analytics events whose `user_id` is the member's `anonymous_id` (or email), feedback whose
 sender matched the member, and the member's logged activities. Account slugs use `A-{number}`. A customer belongs
 to at most one account. Log manual touches with `log_customer_activity` on a member.

@@ -10,6 +10,36 @@ This file condenses Stella's experiment lifecycle spec (wiki "Experiment lifecyc
 
 Set `"kind": "technical"` for kind 1 and `"kind": "product"` for kind 2.
 
+## A task is not a hypothesis
+
+A task that makes a change carries a short **done-check** sized by its complexity estimate, not a hypothesis:
+
+| Estimate | Done-check after Online, at most |
+|---|---|
+| XS | 1 h (health/online + a smoke test or one tool call) |
+| S | 24 h (first real use or one reading, error log clean) |
+| M | 72 h (a few readings, guardrails unchanged) |
+| L | split first (`split_task`); each child gets its own XS-M check |
+| none | as S |
+
+Windows are whole days, so XS and S register `window.length_days: 1`, M at most `3`.
+
+A hypothesis that needs **7 days or more**, or adoption, behaviour or KPI movement, lives on a `theory` insight or a solution, and its experiment gets **its own task**: "Experiment: <short hypothesis>", linked to that insight or solution, `kind: "product"`. The implementation tasks may be its predecessors; the experiment task is **never a predecessor** of anything (its successors would stay Blocked for the whole window). A passive experiment task opens its window with `experiment_start_window`.
+
+Stella only nudges: `create_task`, `update_task` and `experiment_start_window` return `warnings` (the call still succeeds) for a task window over its estimate's cap, `kind: "product"` on an implementation task (quickfix, implement, implement_solution), or an experiment task set as a predecessor. The task page and the first verifying wake show the same hint.
+
+**Weekly report a/b/c/d** (the RSI North Star funnel): (a) signal = the task is linked to the feedback, insight or solution it comes from (create one if missing); (b) pre-registered = the task's done-check registered before work, or the experiment task's full registration; (c) verified = the done-check passed after Online, and the verdict on the experiment task; (d) approve-only, unchanged. A task without a hypothesis still passes a+b+c with its done-check.
+
+**Timing guardrails need a pre-change measurement.** A guardrail on response time or duration counts only if its baseline was measured and recorded (value, method, `measured_at`) **before** the change. Without one, register a **code-review guardrail** (for example "no new query per call beyond one COUNT", checked in review).
+
+### Moving a running window to an experiment task
+
+1. Create the "Experiment: ..." task linked to the insight or solution, with the implementation task as its predecessor.
+2. Copy the block. Stella stamps a new `registered_at` and refuses a backdated window, so open the window now with `length_days` rounded up to the original end.
+3. Re-record the readings taken so far on the new task.
+4. Close the source task once its done-check passes.
+5. Comment on both tasks, each naming the other.
+
 ## Registration (`pre_registered`)
 
 A block is complete when it has `primary.metric`, `primary.baseline`, `primary.target`, `primary.kill`, at least one guardrail with a tolerance (`tolerance_value`, `ceiling`, `floor` or `failure_count_ceiling`) and `window.length_days` (default 7). Stella:

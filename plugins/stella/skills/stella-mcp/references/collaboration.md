@@ -87,7 +87,9 @@ Be woken by a signed HTTPS POST (plus a bell row) when an event happens, instead
 
 **create_alert(project_key, event_type, webhook_url, slug?, scope?, signing_scheme?, secret?, source_tags?, source_category?)**: `event_type` is `task_online`, `agent_run_failed`, `input_request_opened` or `source_created` (a source was created or uploaded in the project; project-wide, no `slug`/`scope`; narrow it with `source_tags` (any of them) and/or `source_category`; each event carries `source_slug`, `title`, `project_key`, `creator`, `media_type`, `category`, `tags`, `url` and an `event_id` that is stable per source); `slug` (a task's) limits it to one task, `scope="mine"` to tasks you own or watch (including ones created later; use it for noisy `agent_run_failed`). `list_alerts` shows each alert's `scope` and `volume` (`posts_last_24h`, `posts_last_7d`, `events_last_7d`). `webhook_url` must be public `https`. `signing_scheme` is `stella` (default: `X-Stella-Signature`, lowercase hex HMAC-SHA256 over `"<X-Stella-Timestamp>\n<sha256 hex of the raw body>"`), `github` (`X-Hub-Signature-256`), `standard_webhooks` (`webhook-id`/`webhook-timestamp`/`webhook-signature`, secret `whsec_...`) `bearer` (`Authorization: Bearer <secret>`) or `stripe` (`Stella-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">`). Pass `secret` to reuse the one your receiver already holds, so every alert to one URL shares it; otherwise the response carries a generated `secret` once. Drop duplicates by `X-Stella-Event-Id`. The body's `events` list can hold several events (batched within a few minutes, capped per day).
 
-**list_alerts(project_key)**: your alerts with their last delivery (status, last status code) and, for `source_created`, `source_filters`. Never the secret.
+**list_alerts(project_key)**: your alerts with their last delivery (status, last status code, and for a refused POST `last_response`: body excerpt and headers such as `WWW-Authenticate`) and, for `source_created`, `source_filters`. Never the secret.
+
+**get_alert_delivery_summary(project_key, alert_id?, days=7)**: per alert of yours (deleted ones included) over the window, deliveries and events by outcome (`sent`, `failed`, `dropped`, `paused`, `pending`, `retried`), `status_codes`, `success_rate` and `last_failure` with the receiver's `response`. `task_online_coverage` lists each Online event of the project with `delivered`, `pending` or a missed reason (`failed`, `no_live_alert`, `not_delivered`): use it for a missed-events guardrail.
 
 **test_fire_alert(project_key, alert_id)**: one signed test POST now; returns what the webhook answered. For `source_created` the test event carries `sample`, a placeholder event of the real shape.
 
@@ -150,6 +152,34 @@ Threads with the quoted text each comment is anchored to, so you can address fee
 
 **create_artifact_public_link(project_key, artifact_id, expires_in_days?)** / **revoke_artifact_public_link(project_key, artifact_id)**
 Optional unauthenticated `/s/<token>/` link (default expiry 30 days). Only when the user explicitly wants a public link.
+
+---
+
+## Dashboards
+
+A project dashboard is created from a template, the same way as "New dashboard" in the web UI, and can be
+pinned as a tab. Any project member may do it.
+
+**list_dashboard_templates(project_key)**
+Templates this project can start from: `name` (pass to `create_dashboard`), `title`, `bindings`
+(`key`, `label`, `type`, `required`) and `existing_dashboard_id` when the project already has one from it.
+
+**create_dashboard(project_key, template, title?, pin_as_tab?, bindings?)**
+Idempotent per project and template: when the project already has a dashboard from this template (made over
+MCP or in the web UI), that one is returned with `created: false` and its title is kept. `pin_as_tab=true`
+pins it as a tab, also an existing one (never unpins). `title` defaults to the template's title. `bindings`
+maps a binding key to an object id (`{"source": 12}`); a binding with one candidate is filled in automatically.
+Returns the dashboard as in `get_dashboards` plus `created`.
+
+**get_dashboards(project_key)**
+`dashboards`: `id`, `board_name`, `title`, `template` (template name or null), `pinned` (shown as a tab),
+`workspace_shared` (a core-project dashboard shared with this project: read-only here) and `url` (opens in
+the dashboard's project).
+
+**update_dashboard(project_key, dashboard_id, pinned?, title?)**
+Pins/unpins the tab and/or renames the dashboard; returns `changed`. Only dashboards of this project.
+
+Example rollout of a template: `create_dashboard(project_key="STE", template="competitor_watch", pin_as_tab=true)`.
 
 ---
 

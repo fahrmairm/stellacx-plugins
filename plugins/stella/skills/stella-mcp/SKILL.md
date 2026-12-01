@@ -62,7 +62,8 @@ In the lists below, read tools are in the Get column or marked *(read)*; everyth
 | Evidence | `get_evidence` | `create_evidence` / `create_evidence_bulk` | — | — |
 | References | `get_references` / `get_unreferenced_datapoints` | — (via evidence) | — | — |
 | Customers | `get_customers` | `create_customer` | `update_customer` | `delete_customer` |
-| Customer accounts | `get_accounts` | `create_account` | `update_account` | — |
+| Customer accounts | `get_accounts` (`kind=`) | `create_account` | `update_account` | — |
+| Competitors (accounts with `kind=competitor`) | `get_competitor_watchlist` | `upsert_competitor` / `record_competitor_change` | `upsert_competitor` | — |
 | Decisions | `get_decisions` | `create_decision` | `update_decision` | — |
 | Content | `get_content` / `list_contents` / `get_content_adoption` | `create_content` | `update_content` | `archive_content` |
 | Notes | `get_note` / `list_notes` | `create_note` | `update_note` | `delete_note` |
@@ -70,7 +71,13 @@ In the lists below, read tools are in the Get column or marked *(read)*; everyth
 | Tasks | `get_tasks` / `get_task` / `get_task_history` / `follow_task` | `create_task` | `update_task` | `delete_task` |
 | Artifacts | `list_artifacts`, `get_artifact`, `get_artifact_comments` | `publish_artifact` | `publish_artifact` (artifact_id), `set_artifact_access`, `resolve_artifact_comment`, `create_artifact_public_link`, `revoke_artifact_public_link` | — (UI only) |
 | Boards (public links) | `get_shared_artifacts` | `create_shared_artifact` | `update_shared_artifact` | — |
+| Dashboards | `get_dashboards` / `list_dashboard_templates` | `create_dashboard` (from a template, idempotent) | `update_dashboard` (pin as tab, title) | — (UI only) |
 | Feedbacks | `get_feedbacks` | — | `update_feedback_status` | — |
+
+**Person vs account:** a customer is a person (`create_customer`, slug `C-{number}`). A company, organization,
+competitor or school is an account (`create_account`, slug `A-{number}`), even with no members yet (e.g. a
+competitor being watched). Never create a company as a customer, not even with `customer_type="competitor"`:
+that is a person's relationship (someone at a rival). People join an account as members.
 
 ### Additional Entity Tools
 
@@ -217,7 +224,7 @@ For Full access administration (organizations, members, agent MCP keys, workspac
 
 Every domain tool takes a `project_key` (e.g. `"STE"`). Call `list_projects` to see the projects, their keys and the scopes your credential has in each.
 
-- Slug format: `{KEY}-{number}` (e.g. `STE-123`); customers use `C-{number}`
+- Slug format: `{KEY}-{number}` (e.g. `STE-123`); customers use `C-{number}`, accounts `A-{number}`
 - Writes are attributed to the credential's user (every write is logged under it)
 
 ---
