@@ -130,8 +130,8 @@ Returns the metric as `get_metrics` does, plus `changed_fields`. Each field chan
 
 ## Insights
 
-**get_insights(source_slug=None, account_slug=None)**
-Returns all insights with: id, title, summary, type, status, mandatory, account, opportunity_slugs, solution_slugs. `account` (`slug`, `name`, `url` or null) is derived from the insight's sources: the one customer account they are linked to (sources without an account are ignored; different accounts give null). `account_slug` (`A-…`) keeps the insights with that account. `create_insight` / `update_insight` return `account` too.
+**get_insights(source_slug=None, account_slug=None, include_custom_fields=False)**
+Returns all insights with: id, title, summary, type, status, mandatory, account, opportunity_slugs, solution_slugs, source_slugs, task_slugs, tag_names (plus the idea keys below). `account` (`slug`, `name`, `url` or null) is derived from the insight's sources: the one customer account they are linked to (sources without an account are ignored; different accounts give null). `account_slug` (`A-…`) keeps the insights with that account. `create_insight` / `update_insight` return `account` too.
 
 **create_insight()**
 | Parameter | Required | Type | Description |
@@ -156,8 +156,8 @@ All create params + `status`, `weight`, `emoji`, `add_*_slugs`, `remove_*_slugs`
 
 ## Opportunities
 
-**get_opportunities()**
-Returns all opportunities with: id, title, summary, type, status, insight_slugs
+**get_opportunities(external_ref=None, include_custom_fields=False)**
+Returns all opportunities with: id, title, summary, type, status, insight_slugs, source_slugs, task_slugs, tag_names (plus the idea keys below).
 
 **create_opportunity()**
 | Parameter | Required | Type | Description |
@@ -187,8 +187,8 @@ Returns all opportunities with: id, title, summary, type, status, insight_slugs
 
 ## Solutions
 
-**get_solutions()**
-Returns all solutions with: id, title, summary, type, status, opportunity_slugs, acceptance_criteria, source_slugs, insight_slugs
+**get_solutions(external_ref=None, include_custom_fields=False)**
+Returns all solutions with: id, title, summary, type, status, opportunity_slugs, acceptance_criteria, source_slugs, insight_slugs, task_slugs, tag_names (plus the idea keys below).
 
 **get_solution(slug)**
 Full details, including interaction/touchpoint/opportunity/insight/source/related-solution slugs, tag_names and task_slugs.
@@ -203,6 +203,8 @@ Full details, including interaction/touchpoint/opportunity/insight/source/relate
 | acceptance_criteria | No | str | Markdown acceptance criteria |
 | source_slugs | No | list[str] | Link to sources |
 | insight_slugs | No | list[str] | Link insights directly (evidence for the solution) |
+| experiment | No | dict | Draft measure-first block (see "Draft experiment on an idea") |
+| external_ref | No | str | Import reference, e.g. `scratchpad:17` |
 
 A solution's insights are its direct insights plus the insights of its linked opportunities (linked automatically, as in the UI). The response lists them as `linked_insights`.
 
@@ -227,8 +229,14 @@ A solution's insights are its direct insights plus the insights of its linked op
 | add_insight_slugs | list[str] | Add direct insights |
 | remove_insight_slugs | list[str] | Remove direct insights (an opportunity's insights stay while the opportunity is linked) |
 | tag_names | list[str] | Set tags |
+| experiment | dict | Replace the draft measure-first block |
+| external_ref | str | Set the import reference |
 
 Mandatory direct insights must be validated before the solution can be approved.
+
+### Draft experiment on an idea (STE-2059)
+
+`create_`/`update_opportunity` and `create_`/`update_solution` take `experiment` (the shape of a task's `results.experiment`: primary metric/baseline/target/kill, guardrails with a tolerance, `window.length_days`) and `external_ref`. Both live in `custom_fields` (other keys are kept). An incomplete block is stored as a draft; responses and reads carry `experiment_registration` (`complete`, `missing`) when a block exists and `external_ref` when set; `include_custom_fields=true` adds `custom_fields`. Re-import: `get_solutions(external_ref="scratchpad:17")` finds the record; creating a second record with the same ref is refused. `create_task(task_activity_name="experiment", content_type="solution", content_slug=..., dispatch=false)` without `experiment` registers the solution's (complete) draft block.
 
 **delete_solution(slug)**
 

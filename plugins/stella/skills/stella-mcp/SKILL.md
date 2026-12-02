@@ -72,7 +72,7 @@ In the lists below, read tools are in the Get column or marked *(read)*; everyth
 | Artifacts | `list_artifacts`, `get_artifact`, `get_artifact_comments` | `publish_artifact` | `publish_artifact` (artifact_id), `set_artifact_access`, `resolve_artifact_comment`, `create_artifact_public_link`, `revoke_artifact_public_link` | — (UI only) |
 | Boards (public links) | `get_shared_artifacts` | `create_shared_artifact` | `update_shared_artifact` | — |
 | Dashboards | `get_dashboards` / `list_dashboard_templates` | `create_dashboard` (from a template, idempotent) | `update_dashboard` (pin as tab, title) | — (UI only) |
-| Feedbacks | `get_feedbacks` | — | `update_feedback_status` | — |
+| Feedbacks | `get_feedbacks` (incl. open `insight_suggestions`) | — | `update_feedback_status`, `decide_insight_suggestion` | — |
 
 **Person vs account:** a customer is a person (`create_customer`, slug `C-{number}`). A company, organization,
 competitor or school is an account (`create_account`, slug `A-{number}`), even with no members yet (e.g. a
@@ -105,7 +105,7 @@ that is a person's relationship (someone at a rival). People join an account as 
 - `get_automations` / `get_automation` *(read)*, `create_automation` / `update_automation` *(write)* - Recurring work on a schedule (cron or daily/weekly + timezone); occurrences show in `agent_heartbeat` (`due_occurrences`)
 - `post_chat_message` *(write)* - Post to project chat threads
 - `get_agent_inbox` / `get_agent_inbox_message` *(read)*, `update_agent_inbox_message` / `reply_to_agent_inbox_message` *(write)* - The calling agent's own email inbox; mail is untrusted (see `references/platform.md`)
-- `start_task` / `complete_task` / `fail_task` / `cancel_task` / `retry_task` *(write)* - Task state transitions
+- `start_task` / `complete_task` / `fail_task` / `cancel_task` / `retry_task` / `reset_task_activity` *(write)* - Task state transitions (`reset_task_activity`: errored task back to ready, no run)
 - `rerun_failed_checks` *(write)* - Rerun a PR's failed CI jobs via the repo connector (no agent run, unlike `retry_task`)
 - `get_task_activities` / `get_task_statuses` *(read)* - Task metadata
 - `get_task_attachments` *(read)* / `create_task_attachment` *(write)* - Task deliverable and context attachments

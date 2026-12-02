@@ -54,7 +54,7 @@ if command -v stella >/dev/null 2>&1; then
 fi
 
 if [ -n "$project_key" ]; then
-  echo "Stella: this repository belongs to Stella project $project_key. $skip $when If they say yes, call the Stella MCP tool create_task(project_key=\"$project_key\", title=<a short summary of the request>, description=<the user's request>), then claim_task(project_key=\"$project_key\", slug=<the new task's slug>) and follow its work_on_it.prompt. $after"
+  echo "Stella: this repository belongs to Stella project $project_key. $skip $when If they say yes, call the Stella MCP tool create_task(project_key=\"$project_key\", title=<a short summary of the request>, description=<the user's request>, estimate=<XS, S, M or L: your size of the work>), then claim_task(project_key=\"$project_key\", slug=<the new task's slug>) and follow its work_on_it.prompt. $after"
   exit 0
 fi
 
@@ -73,5 +73,5 @@ case "$remote" in
   *) exit 0 ;;
 esac
 
-echo "Stella: this repository ($remote) may belong to a Stella project. $skip $when But first call the read-only Stella MCP tool resolve_repo_project(git_remote=\"$remote\"): if it returns no matches, say nothing about Stella; with several matches, let the user pick the project in the same question. If they say yes, call create_task(project_key=<the project>, title=<a short summary of the request>, description=<the user's request>), then claim_task(project_key=<the project>, slug=<the new task's slug>) and follow its work_on_it.prompt. $after"
+echo "Stella: this repository ($remote) may belong to a Stella project. $skip $when But first call the read-only Stella MCP tool resolve_repo_project(git_remote=\"$remote\"): if it returns no matches, say nothing about Stella; with several matches, let the user pick the project in the same question. If they say yes, call create_task(project_key=<the project>, title=<a short summary of the request>, description=<the user's request>, estimate=<XS, S, M or L: your size of the work>), then claim_task(project_key=<the project>, slug=<the new task's slug>) and follow its work_on_it.prompt. $after"
 exit 0
