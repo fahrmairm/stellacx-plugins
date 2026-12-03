@@ -50,4 +50,4 @@ If a field is unknown, the first task is to measure it, not to build.
 - [ ] the solution is linked to the opportunity (an existing one if it fits)
 - [ ] the solution or opportunity carries a complete measure-first block (metric, baseline with date and source, target, kill, guardrails with tolerance)
 - [ ] acceptance criteria are written as input → expected result, and non-goals are named
-- [ ] nothing is dispatched without the decision-maker's OK (`create_task(..., dispatch=false)`)
+- [ ] nothing is dispatched without the decision-maker's OK (`create_task(..., dispatch=false, request_dispatch_ok=true)`: the ask is recorded and queued for them, not only written in prose)

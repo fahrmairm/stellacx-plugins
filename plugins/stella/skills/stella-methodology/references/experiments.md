@@ -55,7 +55,7 @@ Stella **nudges, never refuses**: `create_task`, `update_task` and `experiment_s
 5. Comment on both tasks, each naming the other.
 
 **Kind-1 lifecycle:** `pre_registered`, `implementing`, `merged` (then Online), `verifying`, then one of `verified`, `fixing`, `kept_new_hypothesis` (becomes `kept`) or `reverting` (ends as `reverted`).
-- `pre_registered`: block complete (no dispatch without metric, baseline, target, kill, at least one guardrail, window).
+- `pre_registered`: block complete (no dispatch without metric, direction, baseline, target, kill, at least one guardrail, window).
 - `verifying`: entered automatically when the PR is Online; the task stays open; window starts at `online_at`.
 - `verified`: target hit and all guardrails within tolerance; task closes done, verdict `supported`.
 - `fixing`: off target but not at kill and guardrails hold. The same agent opens a fix PR; the window restarts when it is Online. The agent gets at most 2 fix rounds (`max_fix_rounds`), then the next end-of-window verdict is final.

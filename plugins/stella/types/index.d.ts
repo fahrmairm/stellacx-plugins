@@ -60,6 +60,17 @@ export type PluginUpdate = {
   isUpdated: boolean
 }
 
+/** What this session knows about new comments on a task (hooks/comments.ts, STE-2154). */
+export type CommentWatch = {
+  /** The server's `read_at` of the last poll: the next poll asks for comments after it. */
+  cursor: string | null
+  /** The server's count of comments this session's credential has not read (`unread_comments`, STE-2174). */
+  unread: number
+  latestAuthor: string | null
+  /** A checkpoint was refused for these unread comments: the next one passes. */
+  isGated: boolean
+}
+
 declare module 'claude-code' {
   interface PluginState {
     'stella': {
@@ -80,6 +91,7 @@ declare module 'claude-code' {
       drafts: Record<string, string>
       capture: CaptureDraft
       pluginUpdate: PluginUpdate
+      commentWatches: Record<string, CommentWatch>
     }
   }
 }

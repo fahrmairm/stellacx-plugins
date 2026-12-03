@@ -84,7 +84,8 @@ All create params + `status`, `add_*_slugs`, `remove_*_slugs`, plus:
   `{token}:{index}` or `{token}:{filename}`. Image of at most 5 MB; each id works once.
 - `clear_storyboard_image=true`: remove it (not with an upload id).
 The result (and each `get_interactions` item) has `pk`, `url` (journey board link, `?focus=<pk>` for a step)
-and `storyboard_image` (URL or null); `id` stays the slug.
+and `storyboard_image` (URL or null); `id` stays the slug. The result also has `touchpoint_slugs` and
+`touchpoints` (as in `get_interactions`): the stored list after the update, empty if none, so no re-read.
 
 **delete_interaction(slug, force=False)**
 Set `force=True` to delete children.

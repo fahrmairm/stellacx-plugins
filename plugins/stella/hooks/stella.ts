@@ -394,6 +394,11 @@ function describe(error: unknown): string {
 }
 
 /** Makes `slug` this session's task and loads its card. */
+/** This session's task, or null. */
+export function sessionTask($: EngineInterface): Promise<string | null> {
+  return read($, currentSlug)
+}
+
 export async function adoptTask($: EngineInterface, slug: string): Promise<void> {
   await update($, currentSlug, () => slug.toUpperCase())
   await refreshCurrent($)

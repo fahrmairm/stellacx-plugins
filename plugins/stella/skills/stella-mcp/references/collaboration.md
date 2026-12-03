@@ -72,13 +72,13 @@ Comments are threaded and scoped to any project entity via Django's content type
 
 Name the target with `app_label` and `model` (lowercase, as `get_goals` / `get_tasks` return them) plus **either** its numeric `object_id` **or** its project-scoped `slug` (e.g. `STE-87`), never both. A slug is only looked up on that model in this project, never across models; an unknown slug is refused and nothing is created.
 
-**list_comments(project_key, app_label, model, object_id? | slug?, include_deleted?)**
-Returns nested comment tree plus the target's `object_id` and `slug`. Examples: `list_comments(project_key="STE", app_label="insights", model="insight", object_id=42)`, `list_comments(project_key="STE", app_label="goals", model="goal", slug="STE-87")`
+**list_comments(project_key, app_label, model, object_id? | slug?, include_deleted?, since?, mark_read?)**
+Returns nested comment tree plus the target's `object_id`, `slug` and `read_at`. `since` (ISO 8601) returns only what was written after it: new top-level comments with their new replies, and an older comment marked `is_context: true` when it only got new replies; pass the previous `read_at` to re-check a task at a checkpoint. On a task it moves your credential's read marker to the comments it returned and adds `unread_comments` (`count`, `ids`, `authors`, `latest_at`): the task's checkpoint tools refuse once while it is not empty. `mark_read=false` leaves the marker alone (for background watchers). Examples: `list_comments(project_key="STE", app_label="insights", model="insight", object_id=42)`, `list_comments(project_key="STE", app_label="goals", model="goal", slug="STE-87")`
 
 **create_comment()**
 | Parameter | Required | Type | Description |
 |-----------|----------|------|-------------|
-| project_key | Yes | str | Project key |
+| project_key | No | str | Project key; left out, it is the slug's prefix or the `object_id` target's own project |
 | app_label | Yes | str | Django app label (e.g., "insights") |
 | model | Yes | str | Model name (e.g., "Insight") |
 | body | Yes | str | Comment body (max 10000 chars) |

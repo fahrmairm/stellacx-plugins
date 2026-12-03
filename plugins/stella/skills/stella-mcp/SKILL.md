@@ -85,6 +85,8 @@ that is a person's relationship (someone at a rival). People join an account as 
 - `get_customer_journey_steps` *(read)* - Get journey interactions for a product
 - `get_source_actions` *(read)* / `execute_source_action` *(write)* - Connector action discovery and execution
 - `resolve_repo_project` *(read)* - Which projects work on a git repository, from its origin remote (any member; offering a new task in a coding session: `create_task`, then `claim_task`)
+- Filing a code change for later: `create_task(..., estimate=..., coding=true, dispatch=false)`, never a plain task (Stella picks the coding activity from the estimate; see `references/tasks.md`)
+- A task that needs a person's OK before anyone starts it: add `request_dispatch_ok=true` (not a sentence in the summary); it lands in their "Awaiting dispatch OK" queue and daily digest
 - `list_repo_connectors` / `get_repo_connector` *(read)* - Read how a project's GitHub repository connectors are set up (Builder+, see `references/platform.md`; `update_repo_connector` *(admin)* changes their PR pipeline settings such as `deploy_mode`)
 - `get_inbound_emails` *(read)* - Mail to the project's feedback addresses as metadata: status, reject reason, sender check, attachment scans (Builder+, see `references/platform.md`)
 - `create_source_from_content` *(write)* - Promote content to source (preserves lineage)
@@ -94,6 +96,7 @@ that is a person's relationship (someone at a rival). People join an account as 
 - `search_wiki` / `get_wiki_page` *(read)* - Search and read the project wiki (no `agent_email`)
 - `get_playbooks` *(read)* / `register_playbook` *(write)* - Project playbooks: document pages served as skills to the project's agents (see `references/collaboration.md`)
 - `get_skill_version_scores` *(read)* - Outcome scores (n, mean, 95% interval) per version of a skill's runs, with a comparison of two versions
+- `list_skill_change_proposals` / `get_skill_change_proposal` *(read)*, `decide_skill_change_proposal` / `conclude_skill_change_proposal` *(admin)* - Review optimizer SKILL.md proposals; accepting opens a PR task with an experiment
 - `get_customer_activities` *(read)* / `log_customer_activity` *(write)* - Customer activity tracking
 - `resolve_slug` *(read)* - Universal slug resolution across all entity types
 - `search_entities` *(read)* - Global search bar equivalent: fuzzy slug/title search across entity types, returns deep links
@@ -115,6 +118,7 @@ that is a person's relationship (someone at a rival). People join an account as 
 ### Utility Tools
 
 - `get_insight_types` / `get_opportunity_types` / `get_solution_types` / `get_touchpoint_types` *(read)* - Type lookups
+- `get_statuses` *(read)* / `upsert_status` *(admin)* - The organization's insight, opportunity and solution statuses, each mapped onto a status type
 - `get_interaction_types` / `get_interaction_stages` *(read)* - Interaction type and journey stage lookups (project-scoped)
 - `get_source_categories` / `get_tags` / `get_topics` *(read)* - Category & tag lookups
 - `fetch_topic_trends` *(write)* - Fetch Google Trends for a topic's keywords and store them on the topic (once per session; rate-limited)

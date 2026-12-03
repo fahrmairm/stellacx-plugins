@@ -1,6 +1,7 @@
 import type { EngineInterface, Register } from 'claude-code'
 
-import { adoptTask, belongsToStella, refresh, SERVER, snapshot } from './stella'
+import { checkComments, checkpoint } from './comments'
+import { adoptTask, belongsToStella, refresh, sessionTask, SERVER, snapshot } from './stella'
 import { checkForUpdate, updateSnapshot } from './update'
 import { drawGlance, drawPane } from './views'
 
@@ -10,6 +11,31 @@ const REFRESH_MS = 60_000
 /** The Stella tools that make a task this session's task when the session calls them. */
 const CLAIMING_TOOLS = new Set(['claim_task', 'start_task'])
 const TOOL_PREFIX = `mcp__${SERVER.replace(/[^a-zA-Z0-9]/g, '_')}__`
+/** The `stella-task: KEY/SLUG` marker an "Open in…" prompt ends with. */
+const TASK_MARKER = /stella-task:\s*([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)/
+const PR_CREATE = /\bgh\s+pr\s+create\b/
+
+/**
+ * The calls that end a step of the work on a task that the Stella server cannot see (STE-2154):
+ * before them the session takes new comments into account. The server refuses its own checkpoint
+ * tools (a plan, a pull request, a report) itself (STE-2174). Answers what the call does, for the
+ * refusal, or null for another call.
+ */
+function checkpointOf(e: Record<string, unknown>): string | null {
+  const tool = String(e.tool)
+  if (tool === 'ExitPlanMode') {
+    return 'finalise the plan'
+  }
+  if (tool === 'Bash') {
+    return typeof e.command === 'string' && PR_CREATE.test(e.command) ? 'open the pull request' : null
+  }
+  return null
+}
+
+/** Whether a Stella comment tool call is about this task (`app_label="tasks"`, `model="task"`). */
+function isOnTask(e: Record<string, unknown>, slug: string): boolean {
+  return e.app_label === 'tasks' && e.model === 'task' && e.slug === slug
+}
 
 /**
  * Opens the pane by itself only beside the chat in Desktop, and only in a checkout that belongs to
@@ -36,6 +62,7 @@ export const register: Register = on => {
     void checkForUpdate($)
     $.clock.every(REFRESH_MS, () => {
       void isOpen($).then(open => (open ? refresh($) : undefined))
+      void checkComments($) // With the pane closed too: the session needs to hear about comments.
     })
     return next(e)
   })
@@ -52,15 +79,36 @@ export const register: Register = on => {
     return { text: 'Stella pane opened.' }
   })
 
-  // The session claiming or starting a task itself makes that task this session's task.
+  // An "Open in…" prompt names its task: the session works on it from the first prompt on, and
+  // hears about the comments already there.
+  on('prompt.submit', async ($, e, next) => {
+    const marker = TASK_MARKER.exec(String(e.text ?? ''))
+    if (marker?.[2] && (await sessionTask($)) !== marker[2]) {
+      void adoptTask($, marker[2]).then(() => checkComments($))
+    }
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
+  // The session claiming or starting a task itself makes that task this session's task. On that
+  // task (hooks/comments.ts), finalising a plan or opening a pull request waits until unread
+  // comments were read, and reading or writing one refreshes the server's unread count.
   on('tool.call', async ($, e, next) => {
+    const input = e as unknown as Record<string, unknown>
+    const slug = await sessionTask($)
+    const what = slug ? checkpointOf(input) : null
+    if (slug && what) {
+      const deny = await checkpoint($, slug, what)
+      if (deny) {
+        return { deny }
+      }
+    }
     const result = await next(e)
     const tool = String(e.tool)
-    if (tool.startsWith(TOOL_PREFIX) && CLAIMING_TOOLS.has(tool.slice(TOOL_PREFIX.length))) {
-      const input = e as unknown as { slug?: unknown }
-      if (typeof input.slug === 'string' && input.slug) {
-        void adoptTask($, input.slug)
-      }
+    const name = tool.startsWith(TOOL_PREFIX) ? tool.slice(TOOL_PREFIX.length) : null
+    if (name && CLAIMING_TOOLS.has(name) && typeof input.slug === 'string' && input.slug) {
+      void adoptTask($, input.slug)
+    } else if (slug && (name === 'list_comments' || name === 'create_comment') && isOnTask(input, slug)) {
+      void checkComments($)
     }
     return result
   }).catch(($, e, next) => next(e))
