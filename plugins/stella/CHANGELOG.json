@@ -1,0 +1,50 @@
+{
+  "versions": [
+    {
+      "version": "0.6.0",
+      "date": "2026-12-04",
+      "changes": [
+        "The pane opens minimized, and no longer by itself once you close it (/stella opens it again).",
+        "New setting: Open the Stella pane automatically.",
+        "The update notice names the new version and what changed."
+      ]
+    },
+    {
+      "version": "0.5.0",
+      "date": "2026-12-03",
+      "changes": [
+        "Finalising a plan or opening a pull request waits until new comments on the task were read."
+      ]
+    },
+    {
+      "version": "0.4.0",
+      "date": "2026-12-02",
+      "changes": [
+        "New comments on this session's task reach the session and show as a toast."
+      ]
+    },
+    {
+      "version": "0.3.0",
+      "date": "2026-11-29",
+      "changes": [
+        "Stella pane beside the chat (/stella): your coding tasks, what waits for you, quick capture.",
+        "The pane offers plugin updates and turning on auto-update.",
+        "New coding sessions offer to create and link a Stella task."
+      ]
+    },
+    {
+      "version": "0.2.0",
+      "date": "2026-11-28",
+      "changes": [
+        "\"Work on STE-123\" claims the task and follows its workflow."
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "date": "2026-11-15",
+      "changes": [
+        "Connects Claude Code to Stella's MCP server and ships the stella-mcp skill."
+      ]
+    }
+  ]
+}

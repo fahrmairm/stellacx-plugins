@@ -79,10 +79,10 @@ function answer(tool: string, args: Args): unknown {
 }
 
 /** Stands for the stella MCP server, the checkout's git and the prompt box beneath the plugin. */
-function fakeHost(on: On, branch = 'agent/ste-7-pane', origin = 'git@github.com:acme/app.git') {
+function fakeHost(on: On, branch = 'agent/ste-7-pane', origin = 'git@github.com:acme/app.git', stored: Args = {}) {
   const calls: Call[] = []
   const filled: string[] = []
-  mock.store(on)
+  mock.store(on, stored)
   const clock = mock.clock(on)
   on('mcp.call', (_$, e) => {
     calls.push({ tool: e.tool, args: e.args })
@@ -185,15 +185,26 @@ test('a Stella error shows in the pane', async ($, on) => {
   await ui.unmount()
 })
 
+/** /stella as the person types it in the composer. */
+const STELLA_COMMAND = { command: 'stella', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } } as const
+
+type Opened = { id: string; placement?: string; focus?: boolean }
+
 async function startOnDesktop($: Engine, on: On, origin: string, isAttachedLater = false) {
-  const host = fakeHost(on, 'main', origin)
-  const opened: string[] = []
+  const { opened } = await startOnDesktopWith($, on, origin, isAttachedLater)
+  return opened.map(open => open.id)
+}
+
+/** Starts a Desktop session the way Claude Desktop does, recording each pane open with its seat. */
+async function startOnDesktopWith($: Engine, on: On, origin: string, isAttachedLater = false, stored: Args = {}) {
+  const host = fakeHost(on, 'main', origin, stored)
+  const opened: Opened[] = []
   let surfaces: RenderSurface[] = isAttachedLater ? [] : ['desktop']
   on('command.register', () => ({ value: { command: 'stella' } }))
   on('session.surfaces', () => ({ value: surfaces }))
-  on('ui.panes', () => ({ value: opened.map(id => ({ id, title: 'Stella', isShown: true, isFocused: false, isPlaced: true })) }))
+  on('ui.panes', () => ({ value: opened.map(open => ({ id: open.id, title: 'Stella', isShown: true, isFocused: false, isPlaced: true })) }))
   on('ui.open', (_$, e) => {
-    opened.push(e.id)
+    opened.push({ id: e.id, placement: e.placement, focus: e.focus })
     return { value: { isPlaced: true } }
   })
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
@@ -208,7 +219,7 @@ async function startOnDesktop($: Engine, on: On, origin: string, isAttachedLater
     await $.session.attach({ surface: 'desktop', clientId: 'desktop:default' })
     await host.clock.advance(1)
   }
-  return opened
+  return { opened, host }
 }
 
 test('Desktop opens the pane by itself in a checkout that belongs to Stella', async ($, on) => {
@@ -225,6 +236,36 @@ test('Desktop opens the pane once it attaches to a session it started headless',
 
 test('Desktop leaves the pane closed in a checkout Stella does not know', async ($, on) => {
   const opened = await startOnDesktop($, on, 'git@github.com:someone/elsewhere.git')
+
+  expect(opened).toEqual([])
+})
+
+test('Desktop opens the pane by itself minimized, /stella opens it in full', async ($, on) => {
+  const { opened, host } = await startOnDesktopWith($, on, 'https://github.com/acme/app.git')
+
+  expect(opened).toEqual([{ id: 'stella', placement: 'widget', focus: undefined }])
+  await $.command.run(STELLA_COMMAND)
+  await host.clock.advance(1) // Settles the refresh /stella leaves running.
+  expect(opened.at(-1)).toEqual({ id: 'stella', placement: undefined, focus: true })
+})
+
+// The kit raises no `ui.close` with the person's origin: this starts from what that close stores.
+test('a pane closed by hand stays closed in new sessions until /stella', async ($, on) => {
+  const { opened, host } = await startOnDesktopWith($, on, 'https://github.com/acme/app.git', false, { paneDismissed: true })
+
+  expect(opened).toEqual([])
+  await $.command.run(STELLA_COMMAND)
+  await host.clock.advance(1) // Settles the refresh /stella leaves running.
+  expect(opened.map(open => open.focus)).toEqual([true])
+  // Closed again (not by hand), the next session opens it by itself once more.
+  opened.length = 0
+  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
+  await host.clock.advance(1)
+  expect(opened.map(open => open.placement)).toEqual(['widget'])
+})
+
+test('the openPaneAutomatically option off keeps the pane closed', { options: { openPaneAutomatically: false } }, async ($, on) => {
+  const opened = await startOnDesktop($, on, 'https://github.com/acme/app.git')
 
   expect(opened).toEqual([])
 })

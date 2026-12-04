@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { PluginUpdate } from '../types'
+import type { PluginRelease, PluginUpdate } from '../types'
 
 /**
  * Keeps the plugin current. Claude Code installs a marketplace plugin under
@@ -16,6 +16,8 @@ import type { PluginUpdate } from '../types'
 
 const DIGEST = /^[0-9a-f]{12}$/
 const INSTALL = /^(.*)\/plugins\/cache\/([^/]+)\/[^/]+\/([^/]+)\/?$/
+/** The most versions the notice lists when the install's own version is unknown. */
+const MAX_UNKNOWN_CHANGES = 3
 /** Each `claude plugin …` step may fetch the zip: give it time. */
 const UPDATE_TIMEOUT_MS = 120_000
 
@@ -25,6 +27,9 @@ export const NO_UPDATE: PluginUpdate = {
   marketplaceUrl: null,
   installed: null,
   latest: null,
+  installedVersion: null,
+  latestVersion: null,
+  changes: [],
   isAutoUpdating: true,
   isAutoUpdateDeclined: false,
   isUpdated: false,
@@ -67,6 +72,59 @@ async function catalogUrl($: EngineInterface, root: string, entry: Json | null):
   return mcpUrl ? mcpUrl.replace(/\/mcp\/?$/, '/claude/marketplace.json') : null
 }
 
+/** The releases a `CHANGELOG.json` text lists, newest first; none when it is not one. */
+export function releasesOf(text: string): PluginRelease[] {
+  const data: unknown = JSON.parse(text)
+  const versions = isObject(data) && Array.isArray(data.versions) ? data.versions.filter(isObject) : []
+  return versions
+    .filter(item => typeof item.version === 'string')
+    .map(item => ({
+      version: String(item.version),
+      date: typeof item.date === 'string' ? item.date : '',
+      changes: Array.isArray(item.changes) ? item.changes.filter((line): line is string => typeof line === 'string') : [],
+    }))
+}
+
+/** The install's own releases, read from its folder; none for an install from before the changelog. */
+async function installedReleases($: EngineInterface, root: string): Promise<PluginRelease[]> {
+  try {
+    return releasesOf(await $.fs.read(`${root}/CHANGELOG.json`))
+  } catch {
+    return []
+  }
+}
+
+/** The releases Stella serves next to the catalog, or none when it serves no changelog. */
+async function servedReleases($: EngineInterface, catalog: string): Promise<PluginRelease[]> {
+  try {
+    const response = await $.http.fetch(catalog.replace(/marketplace\.json$/, 'changelog.json'))
+    return response.ok ? releasesOf(response.text) : []
+  } catch {
+    return []
+  }
+}
+
+/** The served releases newer than the installed version (a few of the newest when it is unknown). */
+export function newerThan(served: PluginRelease[], installed: string | null): PluginRelease[] {
+  const index = installed === null ? -1 : served.findIndex(item => item.version === installed)
+  return index >= 0 ? served.slice(0, index) : served.slice(0, MAX_UNKNOWN_CHANGES)
+}
+
+/** "Stella plugin 0.6.0 is available (you have 0.5.0)", in as much as is known. */
+export function availableText(state: PluginUpdate): string {
+  const { installedVersion: mine, latestVersion: latest } = state
+  if (latest && mine && latest !== mine) {
+    return `Stella plugin ${latest} is available (you have ${mine})`
+  }
+  if (latest && mine) {
+    return `A newer build of Stella plugin ${latest} is available`
+  }
+  if (latest) {
+    return `Stella plugin ${latest} is available`
+  }
+  return 'A new version of the Stella plugin is available'
+}
+
 /** Compares the installed version with the live catalog, once per session. */
 export async function checkForUpdate($: EngineInterface): Promise<void> {
   try {
@@ -90,12 +148,17 @@ export async function checkForUpdate($: EngineInterface): Promise<void> {
     const listed = plugins.find(item => item.name === $.plugin.name)
     const source = listed && isObject(listed.source) ? listed.source : null
     const latest = source && typeof source.sha256 === 'string' ? source.sha256.slice(0, 12) : null
+    const installedVersion = (await installedReleases($, root))[0]?.version ?? null
+    const served = latest !== null && latest !== install.version ? await servedReleases($, url) : []
     const state: PluginUpdate = {
       configDir: install.configDir,
       marketplace: install.marketplace,
       marketplaceUrl: url,
       installed: install.version,
       latest,
+      installedVersion,
+      latestVersion: served[0]?.version ?? null,
+      changes: newerThan(served, installedVersion),
       isAutoUpdating: entry?.autoUpdate === true,
       isAutoUpdateDeclined: (await $.store.get('autoUpdateDeclined')) === true,
       isUpdated: false,
@@ -103,7 +166,7 @@ export async function checkForUpdate($: EngineInterface): Promise<void> {
     await update($, pluginUpdate, () => state)
     if (isOutdated(state) && (await $.store.get('updateNoticed')) !== latest) {
       await $.store.set('updateNoticed', latest)
-      $.ui.toast('A new version of the Stella plugin is available: /stella to update.')
+      $.ui.toast(`${availableText(state)}: /stella to see what's new and update.`)
     }
   } catch {
     // Offline, or the catalog moved: the check runs again next session, and the pane works without it.
@@ -132,7 +195,12 @@ export async function updatePlugin($: EngineInterface): Promise<void> {
   await claude($, ['plugin', 'marketplace', 'update', state.marketplace])
   await claude($, ['plugin', 'update', `${$.plugin.name}@${state.marketplace}`])
   await update($, pluginUpdate, current => ({ ...current, isUpdated: true }))
-  $.ui.toast('Stella plugin updated: new sessions load the new version.')
+  $.ui.toast(`${updatedText(state)}: new sessions load the new version.`)
+}
+
+/** "Stella plugin updated to 0.6.0", or without the version when it is unknown. */
+export function updatedText(state: PluginUpdate): string {
+  return state.latestVersion ? `Stella plugin updated to ${state.latestVersion}` : 'Stella plugin updated'
 }
 
 /** Sets `autoUpdate` on the marketplace in the user's settings.json, keeping everything else. */

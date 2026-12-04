@@ -107,7 +107,7 @@ Notes on the block (spec: wiki STE-1524): `phase` carries the lifecycle (`pre_re
 | content_id | No | int | Linked content primary key; required for slug-less models |
 | assigned_to_email | No | str | Assignee email |
 | parent_slug | No | str | The epic this task belongs to: a task of the same project, at most 5 levels below the top epic. Order subtasks with `predecessor_slugs` |
-| predecessor_slugs | No | list[str] | Predecessor task slugs |
+| predecessor_slugs | No | list[str] | Predecessor task slugs: of this project or of a sibling project of the same workspace you can read (e.g. `DC3-323` on a DMC task). Another workspace or organisation is refused |
 | resolves_feedback_ids | No | list[int] | Feedback of this project the task fixes (`id` from `get_feedbacks`, e.g. the `submit_stella_feedback` reports it comes from). When the task is done, that feedback is archived and gets `closed_at`. Name feedback here, not only in the description: text references never close it |
 | parameters | No | dict | Task parameters |
 | repo_connector_id | No | int | Repository connector for coding activities; defaults from activity metadata when configured |

@@ -37,14 +37,21 @@ function isOnTask(e: Record<string, unknown>, slug: string): boolean {
   return e.app_label === 'tasks' && e.model === 'task' && e.slug === slug
 }
 
+/** Set once the person closes the pane by hand: it no longer opens by itself, until /stella. */
+const DISMISSED = 'paneDismissed'
+
 /**
- * Opens the pane by itself only beside the chat in Desktop, and only in a checkout that belongs to
- * Stella; /stella opens it anywhere.
+ * Opens the pane by itself only beside the chat in Desktop, only in a checkout that belongs to
+ * Stella, and minimized (a widget the person expands). Not while the `openPaneAutomatically`
+ * option is off or after the person closed the pane by hand; /stella opens it anywhere.
  */
-async function openBesideTheChat($: EngineInterface): Promise<void> {
+async function openBesideTheChat($: EngineInterface, isAutomatic: boolean): Promise<void> {
+  if (!isAutomatic || (await $.store.get(DISMISSED)) === true) {
+    return
+  }
   const surfaces = await $.session.surfaces()
   if (surfaces.includes('desktop') && !(await isOpen($)) && (await belongsToStella($))) {
-    await $.ui.open({ id: PANE, title: TITLE })
+    await $.ui.open({ id: PANE, title: TITLE, placement: 'widget' })
   }
 }
 
@@ -53,12 +60,14 @@ async function isOpen($: EngineInterface): Promise<boolean> {
   return panes.some(pane => pane.id === PANE && pane.isPlaced)
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  const isAutomatic = options.openPaneAutomatically !== false
+
   // Claude Desktop starts its sessions headless (an SDK host) and attaches its surface afterwards,
   // so the pane opens on whichever comes last: the session's start or Desktop attaching.
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'stella', description: 'Open the Stella pane: your tasks, what waits for you' })
-    void refresh($).then(() => openBesideTheChat($))
+    void refresh($).then(() => openBesideTheChat($, isAutomatic))
     void checkForUpdate($)
     $.clock.every(REFRESH_MS, () => {
       void isOpen($).then(open => (open ? refresh($) : undefined))
@@ -69,15 +78,25 @@ export const register: Register = on => {
 
   on('session.attach', { surface: 'desktop' }, async ($, e, next) => {
     const attached = await next(e)
-    void refresh($).then(() => openBesideTheChat($))
+    void refresh($).then(() => openBesideTheChat($, isAutomatic))
     return attached
   })
 
   on('command.run', { command: 'stella' }, async $ => {
+    await $.store.set(DISMISSED, false)
     await $.ui.open({ id: PANE, title: TITLE, focus: true })
     void refresh($)
     return { text: 'Stella pane opened.' }
   })
+
+  // Closing the pane by hand says the person does not want it opening by itself.
+  on('ui.close', { id: PANE }, async ($, e, next) => {
+    if (e.origin.kind === 'person' && (await $.store.get(DISMISSED)) !== true) {
+      await $.store.set(DISMISSED, true)
+      $.ui.toast('The Stella pane no longer opens by itself: /stella opens it again.')
+    }
+    return next(e)
+  }).catch(($, e, next) => next(e))
 
   // An "Open in…" prompt names its task: the session works on it from the first prompt on, and
   // hears about the comments already there.

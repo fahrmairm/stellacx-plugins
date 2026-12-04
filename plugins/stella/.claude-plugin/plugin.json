@@ -4,10 +4,23 @@
   "description": "Connects Claude Code to StellaCX (remote MCP server, sign-in via OAuth), adds the stella-mcp skill on how to use its tools, a hook that points 'work on STE-123' at claim_task, and a Stella pane beside the chat (/stella) with your coding tasks, what waits for you, this session's task and quick capture, and tells the session about new comments on its task.",
   "mcpServers": "./.mcp.json",
   "types": "./types/index.d.ts",
+  "userConfig": {
+    "openPaneAutomatically": {
+      "type": "boolean",
+      "title": "Open the Stella pane automatically",
+      "description": "Opens the Stella pane, minimized, when a Claude Desktop session starts in a Stella checkout. Closing the pane yourself also stops it; /stella opens it again.",
+      "default": true
+    }
+  },
   "author": {
     "name": "StellaCX",
     "url": "https://stellacx.app"
   },
   "homepage": "https://stellacx.app",
-  "keywords": ["stellacx", "mcp", "customer-journey", "insights"]
+  "keywords": [
+    "stellacx",
+    "mcp",
+    "customer-journey",
+    "insights"
+  ]
 }

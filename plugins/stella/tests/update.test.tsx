@@ -23,12 +23,25 @@ const INSTALLED = 'aaaaaaaaaaaa'
 const LATEST = 'bbbbbbbbbbbb'
 const ROOT = `${CONFIG}/plugins/cache/stellacx/stella/${INSTALLED}`
 const CATALOG = 'https://stella.example.test/claude/marketplace.json'
+const CHANGELOG = 'https://stella.example.test/claude/changelog.json'
 const EXEC = '/Applications/Claude.app/claude'
 
-type Options = { latest?: string; isAutoUpdating?: boolean; settingsFile?: Record<string, unknown> }
+type Release = { version: string; date: string; changes: string[] }
+const V1: Release = { version: '0.5.0', date: '2026-12-03', changes: ['Comment checkpoints.'] }
+const V2: Release = { version: '0.6.0', date: '2026-12-04', changes: ['Pane opens minimized.', 'Versioned update notice.'] }
+
+type Options = {
+  latest?: string
+  isAutoUpdating?: boolean
+  settingsFile?: Record<string, unknown>
+  /** The install's own CHANGELOG.json releases; left out, an install from before the changelog. */
+  installed?: Release[]
+  /** What Stella serves at changelog.json; left out, it serves none. */
+  served?: Release[]
+}
 
 /** Stands for the live catalog, the user's settings and the `claude` CLI beneath the plugin. */
-function fakeInstall(on: On, { latest = LATEST, isAutoUpdating = false, settingsFile }: Options = {}) {
+function fakeInstall(on: On, { latest = LATEST, isAutoUpdating = false, settingsFile, installed, served }: Options = {}) {
   const runs: string[][] = []
   const written: Record<string, string> = {}
   const toasts: string[] = []
@@ -40,11 +53,19 @@ function fakeInstall(on: On, { latest = LATEST, isAutoUpdating = false, settings
   on('settings.read', () => ({ value: { extraKnownMarketplaces: declared } }))
   on('http.fetch', (_$, e) => {
     const catalog = { plugins: [{ name: 'stella', source: { source: 'archive', sha256: `${latest}0123456789abcdef` } }] }
-    const isCatalog = e.url === CATALOG
-    return { value: { status: isCatalog ? 200 : 404, ok: isCatalog, headers: {}, text: isCatalog ? JSON.stringify(catalog) : '' } }
+    const body = e.url === CATALOG ? catalog : e.url === CHANGELOG && served ? { versions: served } : null
+    return { value: { status: body ? 200 : 404, ok: body !== null, headers: {}, text: body ? JSON.stringify(body) : '' } }
   })
   on('fs.exists', () => ({ value: true }))
-  on('fs.read', (_$, e) => ({ value: e.path === `${CONFIG}/settings.json` ? JSON.stringify(file) : '{}' }))
+  on('fs.read', (_$, e) => {
+    if (e.path === `${ROOT}/CHANGELOG.json`) {
+      if (!installed) {
+        throw new Error('ENOENT')
+      }
+      return { value: JSON.stringify({ versions: installed }) }
+    }
+    return { value: e.path === `${CONFIG}/settings.json` ? JSON.stringify(file) : '{}' }
+  })
   on('fs.write', (_$, e) => {
     written[e.path] = e.text
     return { value: undefined }
@@ -84,7 +105,7 @@ test('an outdated install offers the update and runs the engine own claude', asy
   const ui = await mountChecked($, host)
 
   expect(await ui.find({ type: 'Text', text: /new version of the Stella plugin/ })).toBeDefined()
-  expect(host.toasts.some(text => text.includes('/stella to update'))).toBe(true)
+  expect(host.toasts.some(text => text.includes("/stella to see what's new and update"))).toBe(true)
   await ui.press({ key: 'update-plugin' })
 
   expect(host.runs.filter(argv => argv[0] === EXEC)).toEqual([
@@ -136,5 +157,28 @@ test('a current install with auto-update on shows no banner', async ($, on) => {
   expect(await ui.find({ key: 'update-plugin' })).toBeUndefined()
   expect(await ui.find({ key: 'auto-update' })).toBeUndefined()
   expect(host.toasts).toEqual([])
+  await ui.unmount()
+})
+
+test('the notice names both versions and lists what changed since the install', async ($, on) => {
+  const host = fakeInstall(on, { installed: [V1], served: [V2, V1] })
+  const ui = await mountChecked($, host)
+  expect(host.toasts).toEqual(["Stella plugin 0.6.0 is available (you have 0.5.0): /stella to see what's new and update."])
+  expect(await ui.find({ type: 'Text', text: /Stella plugin 0\.6\.0 is available \(you have 0\.5\.0\)/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Pane opens minimized\. \(0\.6\.0\)/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Comment checkpoints/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^Stella plugin 0\.5\.0$/ })).toBeDefined()
+  await ui.press({ key: 'update-plugin' })
+
+  expect(await ui.find({ type: 'Text', text: /Stella plugin updated to 0\.6\.0/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('an install from before the changelog gets the latest version and its newest changes', async ($, on) => {
+  const host = fakeInstall(on, { served: [V2, V1] })
+  const ui = await mountChecked($, host)
+
+  expect(host.toasts[0]).toBe("Stella plugin 0.6.0 is available: /stella to see what's new and update.")
+  expect(await ui.find({ type: 'Text', text: /Comment checkpoints\. \(0\.5\.0\)/ })).toBeDefined()
   await ui.unmount()
 })

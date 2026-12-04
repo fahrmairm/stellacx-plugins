@@ -48,6 +48,9 @@ export type LoadState = { isLoading: boolean; error: string | null; refreshedAt:
 
 export type CaptureDraft = { title: string; summary: string; priority: string; isMine: boolean }
 
+/** One version of the plugin as `CHANGELOG.json` names it, newest first in that file. */
+export type PluginRelease = { version: string; date: string; changes: string[] }
+
 /** This install against the live marketplace (hooks/update.ts); nulls where nothing was checked. */
 export type PluginUpdate = {
   configDir: string | null
@@ -55,6 +58,12 @@ export type PluginUpdate = {
   marketplaceUrl: string | null
   installed: string | null
   latest: string | null
+  /** The install's own version (its CHANGELOG.json), null for an install from before it had one. */
+  installedVersion: string | null
+  /** The newest version Stella serves (`/claude/changelog.json`). */
+  latestVersion: string | null
+  /** The versions newer than the install, newest first. */
+  changes: PluginRelease[]
   isAutoUpdating: boolean
   isAutoUpdateDeclined: boolean
   isUpdated: boolean

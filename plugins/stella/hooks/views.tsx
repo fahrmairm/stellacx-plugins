@@ -15,7 +15,7 @@ import {
   workOn,
 } from './stella'
 import type { Snapshot } from './stella'
-import { declineAutoUpdate, enableAutoUpdate, isOutdated, updatePlugin } from './update'
+import { availableText, declineAutoUpdate, enableAutoUpdate, isOutdated, updatedText, updatePlugin } from './update'
 
 type Ui = ReturnType<EngineInterface['ui']['resolve']>
 
@@ -240,11 +240,35 @@ function captureForm($: EngineInterface, ui: Ui, snap: Snapshot) {
   )
 }
 
-/** Offers a newer plugin version, and turning on auto-update while it is off. */
+/** The most change lines the banner lists; the rest is summed up in one line. */
+const MAX_CHANGE_LINES = 6
+
+/** What the versions newer than the install changed, newest first, a few lines at most. */
+function whatsNew(ui: Ui, state: PluginUpdate) {
+  const { Box, Text } = ui
+  // A value an earlier version of the module stored has no `changes` yet.
+  const releases = state.changes ?? []
+  const lines = releases.flatMap(release => release.changes.map(change => ({ version: release.version, change })))
+  if (lines.length === 0) {
+    return null
+  }
+  const shown = lines.slice(0, MAX_CHANGE_LINES)
+  return (
+    <Box key="whats-new" flexDirection="column">
+      <Text dimColor>What's new</Text>
+      {shown.map((line, index) => (
+        <Text key={`change-${index}`}>{`• ${line.change} (${line.version})`}</Text>
+      ))}
+      {lines.length > shown.length && <Text dimColor>{`and ${lines.length - shown.length} more`}</Text>}
+    </Box>
+  )
+}
+
+/** Offers a newer plugin version with what it changed, and turning on auto-update while it is off. */
 function updateBanner($: EngineInterface, ui: Ui, state: PluginUpdate) {
   const { Box, Button, Text } = ui
   if (state.isUpdated) {
-    return <Text dimColor>Stella plugin updated: new sessions load the new version.</Text>
+    return <Text dimColor>{`${updatedText(state)}: new sessions load the new version.`}</Text>
   }
   const isNew = isOutdated(state)
   const isOfferingAutoUpdate = !state.isAutoUpdating && state.marketplace !== null && (isNew || !state.isAutoUpdateDeclined)
@@ -253,7 +277,8 @@ function updateBanner($: EngineInterface, ui: Ui, state: PluginUpdate) {
   }
   return (
     <Box flexDirection="column" borderStyle="round" paddingX={1}>
-      <Text bold>{isNew ? 'A new version of the Stella plugin is available.' : 'Stella plugin updates are not installed by themselves.'}</Text>
+      <Text bold>{isNew ? `${availableText(state)}.` : 'Stella plugin updates are not installed by themselves.'}</Text>
+      {isNew && whatsNew(ui, state)}
       <Box flexDirection="row" gap={1} flexWrap="wrap">
         {isNew && (
           <Button key="update-plugin" variant="primary" onPress={() => act($, 'Updating the plugin…', () => updatePlugin($))}>
@@ -331,6 +356,7 @@ export function drawPane($: EngineInterface, ui: Ui, snap: Snapshot, notice: Plu
       {snap.load.error && <Text color="error">{snap.load.error}</Text>}
       {currentCard($, ui, snap, width)}
       {body}
+      {notice.installedVersion && <Text dimColor>{`Stella plugin ${notice.installedVersion}`}</Text>}
     </Box>
   )
 }
