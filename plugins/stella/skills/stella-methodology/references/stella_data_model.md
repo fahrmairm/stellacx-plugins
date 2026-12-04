@@ -269,6 +269,7 @@ def value(self):
 - Many-to-Many: `insights` → Insight
 - Self-referential M2M: `related_opportunities` → Opportunity
 - Reverse M2M: `solutions` ← Solution
+- Generic reverse: `tasks` ← Task (a task links to one object through its own `content_type` / `object_id`; see Solution)
 
 **Permissions**: Inherits from `PosixPermissionMixin`
 
@@ -325,6 +326,7 @@ def rating(self):
 - Many-to-Many: `opportunities` → Opportunity
 - Many-to-Many: `insights` → Insight (MCP: `insight_slugs` / `add_insight_slugs` / `remove_insight_slugs` on `create_solution` / `update_solution`)
 - Self-referential M2M: `related_solutions` → Solution
+- Generic reverse: `tasks` ← Task. A task links to exactly one object (goal, feedback, opportunity, solution, ...), so a task cannot sit on an opportunity and a solution at once (MCP: `task_slugs` on create, `add_task_slugs` / `remove_task_slugs` on update; `update_task(content_type=...)` moves a task)
 
 **Permissions**: Inherits from `PosixPermissionMixin`
 

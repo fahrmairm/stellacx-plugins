@@ -141,6 +141,10 @@ create_solution(
     opportunity_slugs=["STE-50"]
 )
 
+# 4b. Link an existing task to the opportunity (a task links to one object;
+#     one linked elsewhere is refused: move it with update_task(content_type=...))
+update_opportunity(project_key="STE", slug="STE-50", add_task_slugs=["STE-1696"])
+
 # 5. Link solution to goal
 update_goal(
     project_key="STE",

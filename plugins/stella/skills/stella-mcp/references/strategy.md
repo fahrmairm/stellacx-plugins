@@ -97,6 +97,9 @@ Returns id (slug), name, title, url (absolute link to the metric's page), unit, 
 | source | No | str | Free-text provenance (query, script, dashboard) |
 | notes | No | str | Context, e.g. `2 of 3 experiments` |
 | source_slug | No | str | Link a Stella source of the same project |
+| spread_pct | No | float | Relative spread of the repeated runs behind the value, in percent (e.g. `25`). Pass it for a baseline you measured several times |
+
+The result (and each `get_metrics` history value) carries `spread_pct` and `quality_flags`, a list of `{code, message}`: `empty_source` when neither `source` nor `source_slug` was given, `spread_over_tolerance` when `spread_pct` is wider than the relative tolerance (`tolerance_value` / `baseline`) of a guardrail bound to the metric in an active goal or task, `spread_unknown` when such a guardrail exists and no `spread_pct` was given. The value is stored either way; a flagged value is not a trustworthy baseline.
 
 Returns the point (`value`, `measured_at`, `source`, `notes`, `recorded_by`) plus the metric's `current_value`, `previous_value` and `value_change` (the two latest values by `measured_at`) and `value_count`.
 
@@ -165,7 +168,15 @@ Returns all opportunities with: id, title, summary, type, status, insight_slugs,
 | title | Yes | str | Opportunity title |
 | summary | Yes | str | Brief summary |
 | description | Yes | str | Detailed description |
-| insight_slugs | Yes | list[str] | Link to insights |
+| insight_slugs | No | list[str] | Link to insights (left out or empty: none) |
+| status | No | str | OpportunityStatus name (default: the organization's default status) |
+| tag_names | No | list[str] | Set tags (missing tags are created) |
+| source_slugs | No | list[str] | Link to sources |
+| task_slugs | No | list[str] | Link tasks of the project (see "Linking tasks") |
+| mandatory | No | bool | Mandatory opportunity |
+| experiment, external_ref | No | dict, str | Draft measure-first block, import reference |
+
+One call sets everything: an unknown status, insight, source or task slug refuses it and creates nothing.
 
 **update_opportunity(slug, ...)**
 | Parameter | Type | Description |
@@ -179,6 +190,10 @@ Returns all opportunities with: id, title, summary, type, status, insight_slugs,
 | insight_slugs | list[str] | Replace linked insights |
 | add_insight_slugs | list[str] | Add to linked insights |
 | remove_insight_slugs | list[str] | Remove from linked insights |
+| source_slugs | list[str] | Replace linked sources |
+| add_source_slugs | list[str] | Add to linked sources |
+| remove_source_slugs | list[str] | Remove from linked sources |
+| add_task_slugs / remove_task_slugs | list[str] | Link / unlink tasks (see "Linking tasks") |
 | tag_names | list[str] | Set tags |
 
 **delete_opportunity(slug)**
@@ -205,6 +220,7 @@ Full details, including interaction/touchpoint/opportunity/insight/source/relate
 | insight_slugs | No | list[str] | Link insights directly (evidence for the solution) |
 | experiment | No | dict | Draft measure-first block (see "Draft experiment on an idea") |
 | external_ref | No | str | Import reference, e.g. `scratchpad:17` |
+| task_slugs | No | list[str] | Link tasks of the project (see "Linking tasks") |
 
 A solution's insights are its direct insights plus the insights of its linked opportunities (linked automatically, as in the UI). The response lists them as `linked_insights`.
 
@@ -228,11 +244,16 @@ A solution's insights are its direct insights plus the insights of its linked op
 | insight_slugs | list[str] | Replace the direct insights |
 | add_insight_slugs | list[str] | Add direct insights |
 | remove_insight_slugs | list[str] | Remove direct insights (an opportunity's insights stay while the opportunity is linked) |
+| add_task_slugs / remove_task_slugs | list[str] | Link / unlink tasks (see "Linking tasks") |
 | tag_names | list[str] | Set tags |
 | experiment | dict | Replace the draft measure-first block |
 | external_ref | str | Set the import reference |
 
 Mandatory direct insights must be validated before the solution can be approved.
+
+### Linking tasks (STE-2504)
+
+A task links to **one** object (its own `content_type` / `object_id`), which `task_slugs` on `get_opportunities` / `get_solutions` read. `task_slugs` on create and `add_task_slugs` / `remove_task_slugs` on update set or clear that link; responses carry `linked_tasks` (create) or `task_slugs` (update). Refused, with nothing written: unknown or other-project slugs, a task already linked to another object (move it with `update_task(content_type=..., content_slug=...)`, which replaces the link), a task whose activity does not accept the type (e.g. `quickfix` on an opportunity), unlinking a task whose activity needs its object (`implement_solution`, `quickfix`, `experiment`), a slug in both lists, and a caller who may not change the task's definition. Adding a linked task or removing an unlinked one changes nothing.
 
 ### Draft experiment on an idea (STE-2059)
 

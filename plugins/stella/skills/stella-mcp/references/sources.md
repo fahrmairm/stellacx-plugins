@@ -4,8 +4,8 @@ Tool reference for ingested data and the evidence chain. Part of the `stella-mcp
 
 ## Sources
 
-**get_sources(category?, media_type?, content_id?, account_slug?, participant_slug?)**
-Returns sources with: id, title, summary, media_type, category, parent_slug, tag_names, connector_type, `account` (`slug`, `name`, `url` or null) and `participants` (`slug`, `name`, `email`, `url`). `account_slug` (`A-…`) / `participant_slug` (`C-…`) filter to one account's sources or the sources a person took part in.
+**get_sources(category?, media_type?, content_id?, account_slug?, participant_slug?, search?)**
+Returns sources with: id, title, summary, media_type, category, parent_slug, tag_names, connector_type, `account` (`slug`, `name`, `url` or null) and `participants` (`slug`, `name`, `email`, `url`). `account_slug` (`A-…`) / `participant_slug` (`C-…`) filter to one account's sources or the sources a person took part in. `search` keeps sources whose title, summary or description contains the text (case-insensitive), e.g. `search="Leica"` for a meeting; read the description with `get_source`.
 
 **create_source()**
 | Parameter | Required | Type | Description |
@@ -23,6 +23,8 @@ Returns sources with: id, title, summary, media_type, category, parent_slug, tag
 | account_slug | No | str | Customer account the source is about (`A-…`) |
 | participant_slugs | No | list[str] | People who took part (`C-…`, customers) |
 | participant_emails | No | list[str] | Same, by email (must match exactly one person in the project) |
+
+**Pasted text is file-backed** (STE-2203): without `connector_type`, a `description` with `media_type` `text` or `text/plain` (meeting notes, a transcript) is also written to a `.txt` on the default file connector; the source becomes `media_type="text/plain"` and the result carries `connector_type: "file"` and `file_path`, so agents read it as a document (it also stays in `description`). A long description (>500 characters) of another media type without a connector stays description-only and the result carries `warnings`. For a local file use `request_upload_url` + `create_source_from_upload`.
 
 **Account and participants** (also on `create_source_from_upload`, `create_source_from_url`, `create_source_from_content`): a person is a customer (`C-…`), a company an account (`A-…`). Participants must already be members of the account; a non-member is refused by name, never added (add them with `update_account` first). Without `account_slug` the participants' one shared account is used; if they belong to different accounts or none, pass `account_slug`. Results carry `account` and `participants`.
 

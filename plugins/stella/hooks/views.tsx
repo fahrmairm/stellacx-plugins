@@ -149,14 +149,18 @@ function requestView($: EngineInterface, ui: Ui, request: StellaInputRequest, dr
           {message.sender ?? message.sender_type}: {message.content ?? ''}
         </Text>
       ))}
-      <Input
-        key={`reply-${request.id}`}
-        placeholder="Your answer"
-        submitLabel="Send answer"
-        value={draft}
-        onInput={value => setDraft($, request.id, value)}
-        onSubmit={value => act($, 'Sending…', () => reply($, request.id, value, true))}
-      />
+      {request.request_type === 'action' ? (
+        <Text dimColor>This is a gate: approve or reject it in Stella. You can still comment here.</Text>
+      ) : (
+        <Input
+          key={`reply-${request.id}`}
+          placeholder="Your answer"
+          submitLabel="Send answer"
+          value={draft}
+          onInput={value => setDraft($, request.id, value)}
+          onSubmit={value => act($, 'Sending…', () => reply($, request.id, value, true))}
+        />
+      )}
       <Button
         key={`comment-${request.id}`}
         plain
