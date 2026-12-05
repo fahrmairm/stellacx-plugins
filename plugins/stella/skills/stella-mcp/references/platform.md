@@ -94,7 +94,7 @@ Enum/type discovery tools. Most require no parameters (global) or just `project_
 - `get_opportunity_types()` → `[{ name, title, definition, is_default }]`
 - `get_solution_types()` → `[{ name, title, definition, is_default }]`
 - `get_statuses(project_key, kind)` → `{ kind, statuses: [{ name, title, type, progress_type, color, is_default, is_default_for_type, scope }], types }` (`kind`: insight, opportunity, solution; the organization's own statuses first, then the global ones). Code and gates go by `type`, never by name; `get_insights` / `get_opportunities` / `get_solutions(status_type=...)` filter by it.
-- `upsert_status(project_key, kind, name, type, title?, color?, description?, is_default_for_type?)` *(admin, organization owner)* → `{ created, status }`: adds or changes one of the organization's own statuses by name; global statuses cannot be changed.
+- `upsert_status(project_key, kind, name, type, title?, color?, description?, is_default_for_type?)` *(admin, organization owner)* → `{ created, status }`: adds or changes one of the organization's own statuses by name; global statuses cannot be changed. Anyone else, agents included, sends the owner one reviewed list (kind, name, type, color, default-for-type per row) in a comment that mentions the owner or a task assigned to them, and waits (STE-2279, by design).
 - `get_touchpoint_types()` → `[{ name, description, default_icon, is_default }]`
 - `get_interaction_types(project_key)` → `[{ name, title, description, kind, default_icon, color, is_default }]` (`kind`: step, path, mesh)
 - `get_interaction_stages(project_key)` → `[{ name, title, description, default_icon, color, is_default }]`

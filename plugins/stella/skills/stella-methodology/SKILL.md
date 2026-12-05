@@ -92,7 +92,7 @@ If a field is unknown, the first task is to measure it.
 **Where the block lives:**
 - **On the opportunity or solution** as a draft, in `custom_fields.experiment`, written with `create_/update_opportunity(experiment=...)` or `create_/update_solution(experiment=...)`.
 - **On the experiment task** as the registration, in `results.experiment`. `create_task(task_activity_name="experiment", content_type="solution", content_slug=...)` copies the draft.
-- **Not on implement tasks.** "A task is not a hypothesis." An implement task carries only a done-check sized by its estimate: XS 1 h, S 24 h, M 72 h after Online. An L task is split first.
+- **Not on implement tasks.** "A task is not a hypothesis." An implement task carries only a done-check sized by its estimate: XS 1 h, S 24 h, M 72 h after Online. Stella clips a longer window to that cap unless `window.override_reason` says why. An L task is split first.
 
 **Source of truth.** This skill is Stella's generic method for every organization. A project can register its own playbook for the same flow; for example, project STE has the wiki playbook `signal-to-task`. A playbook adds that project's roles, approval gates, templates and routines, and where the two differ, the project playbook wins for that project. Neither copies the other: the playbook should point here for the method, and this skill points to the playbook for project practice. Before running the flow, check the project's playbooks in `skills/list`.
 

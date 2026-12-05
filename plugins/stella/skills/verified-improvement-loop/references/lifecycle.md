@@ -24,9 +24,13 @@ A task that makes a change carries a short **done-check** sized by its complexit
 
 Windows are whole days, so XS and S register `window.length_days: 1`, M at most `3`.
 
+**At window end a done-check verifies itself:** with at least one reading in the window, none at or past the kill line, no broken guardrail and, where metrics are bound, no computed verdict `killed` or `needs_decision`, Stella records `verified` (verdict `supported`, learning "Verified automatically at window end …") and closes the task; nobody is asked and no agent is woken. A window without any reading asks too (STE-2800): verified has to mean measured, so record a reading (`experiment_record_reading`) before the window ends. Any signal asks as before: a person gets the window-end decision, an agent a wake to decide. Set `"auto_verify": false` on the block to always decide yourself. Product experiments (`kind: "product"`, experiment tasks) always go to their decider.
+
+**Bound metrics: Stella reads it (STE-2784).** When the primary metric and every non-optional guardrail of a done-check are bound to project metrics (`metric_slug`) and the `experiment-review` flag is on, no agent is woken to verify it: Stella takes a `computed` reading from the metric values at each daily check time and at window end, reverts at once (verdict `refuted`) when the verdict is `killed` while the window is open, closes the task when the final verdict is `verified`, and otherwise asks the decider at window end. Data older than 48 h never verifies. Bind the metrics when you register a done-check whose numbers Stella already has (CI and deploy health metrics exist for every repo connector).
+
 A hypothesis that needs **7 days or more**, or adoption, behaviour or KPI movement, lives on a `theory` insight or a solution, and its experiment gets **its own task**: "Experiment: <short hypothesis>", linked to that insight or solution, `kind: "product"`. The implementation tasks may be its predecessors; the experiment task is **never a predecessor** of anything (its successors would stay Blocked for the whole window). A passive experiment task opens its window with `experiment_start_window`.
 
-Stella only nudges: `create_task`, `update_task` and `experiment_start_window` return `warnings` (the call still succeeds) for a task window over its estimate's cap, `kind: "product"` on an implementation task (quickfix, implement, implement_solution), or an experiment task set as a predecessor. The task page and the first verifying wake show the same hint.
+Stella enforces the cap on implementation tasks (STE-2780): a window longer than the estimate's cap on a quickfix, implement or implement_solution task (not `kind: "product"`, not titled "Experiment:") is clipped to the cap (whole days: XS/S 1, M 3) when the block is registered and when the window opens or restarts, and `warnings` says so; `window.override_reason: "<why>"` keeps a longer window, and `window.clipped` records a clip. Otherwise Stella only nudges: `create_task`, `update_task` and `experiment_start_window` return `warnings` (the call still succeeds) for a task window over its estimate's cap, `kind: "product"` on an implementation task (quickfix, implement, implement_solution), or an experiment task set as a predecessor. The task page and the first verifying wake show the same hint.
 
 **Weekly report a/b/c/d** (the RSI North Star funnel): (a) signal = the task is linked to the feedback, insight or solution it comes from (create one if missing); (b) pre-registered = the task's done-check registered before work, or the experiment task's full registration; (c) verified = the done-check passed after Online, and the verdict on the experiment task; (d) approve-only, unchanged. A task without a hypothesis still passes a+b+c with its done-check.
 
@@ -51,13 +55,14 @@ After registration, `primary`, `guardrails`, `window` and `outcomes` stay as reg
 
 ## Phases
 
-`pre_registered` → `implementing` → `merged` → `verifying` → `verified` | `fixing` | `kept_new_hypothesis` → `kept` | `reverting` → `reverted`
+`pre_registered` → `implementing` → `merged` → `verifying` → `verified` | `fixing` | `kept_new_hypothesis` → `kept` | `not_verified_followup` | `reverting` → `reverted`
 
 - `implementing` and `merged` happen only on coding tasks, through the pull request pipeline.
 - `verifying`: the window is open (`window.start`, `window.end` = start + `length_days`). On a coding task it opens when the PR is Online. On any other task it opens with `experiment_start_window`.
-- `fixing`: off target but not at kill, guardrails hold. The change is adjusted, and the window restarts when the adjusted change is live. At most `max_fix_rounds` (default **2**) rounds. After that, the verdict at the end of the window is final.
+- `fixing`: off target but not at kill, guardrails hold. The change is adjusted, and the window restarts when the adjusted change is live. At most `max_fix_rounds` (default **2**) rounds. After that, the verdict at the end of the window is final. If the fix ships, or already shipped, through another task, pass `fix_task` (that task's slug or its pull request URL) to `experiment_set_outcome`: no fix PR round starts on this task, and the window restarts from that PR's `online_at` once it is Online (right away when it already is). It still uses a fix round.
 - `kept_new_hypothesis`: still neutral after the fix rounds (verdict `inconclusive`). A follow-up task must register a new hypothesis, with new thresholds, within **3 days**. Otherwise the kill path runs.
 - `kept`: the follow-up's registration is complete, and Stella closes the old task as kept.
+- `not_verified_followup`: the target was missed (verdict `refuted` or `inconclusive`), but a person decides the change stays and the remaining work goes to another task (`follow_up_task`, required). The task closes as done; no fix or revert PR is started.
 - `reverting` → `reverted`: the kill threshold was hit or a guardrail broke. The change is undone (flag off, revert PR, or by hand), then the task closes.
 - `verified`: target hit with all guardrails within tolerance. The task closes as done.
 

@@ -96,7 +96,8 @@ Set `force=True` to delete children.
 
 Tools: `get_change_kinds`, `set_change_kind`, `get_journey_comparisons`, `get_journey_comparison`,
 `create_journey_variant`, `create_journey_comparison`, `set_step_mappings`, `import_journey_comparison`,
-`record_comparison_snapshot`, `promote_journey_variant` (see `docs/development/journey-variants.md`).
+`record_comparison_snapshot`, `promote_journey_variant`, `update_journey_comparison`, `get_roadmap`
+(see `docs/development/journey-variants.md`).
 
 **import_journey_comparison(baseline_slug | baseline, variant, mappings?, reuse_baseline=True, variant_role="proposed", purpose="", compact=True)** — preferred for imports
 One atomic call instead of create_journey ×2 + create_journey_comparison + set_step_mappings. `baseline`/`variant`
@@ -111,6 +112,21 @@ id, slug, title, baseline/variant slugs, `applicability`, `mapping_count`, `chan
 Pass `applicability="not_present"` (or `"not_applicable"`) and `applicability_reason` to `create_journey_comparison`,
 `update_journey_comparison` or `import_journey_comparison` (no mappings; the variant may have no steps). Such a
 comparison counts no mappings or open items and refuses `set_step_mappings`.
+
+**Planned new journey (nothing to compare with):** create the journey with `create_journey`, then
+`create_journey_comparison(variant_slug=...)` without `baseline_slug`. The result has `kind: "new_journey"` and
+`baseline: null` (every other comparison has `kind: "version"`). Each step counts as "added" in `stats` without a
+mapping; store one with `set_step_mappings` (only `variant_step_slug`) when a step needs a disposition or solution.
+It is a roadmap item like any version, and `promote_journey_variant` publishes the journey (nothing becomes legacy).
+
+**Roadmap (when a version ships):** a comparison is a roadmap item. `update_journey_comparison(planned_start?,
+target_date?, shipped_on?, goal_ids?, opportunity_ids?)` sets its dates (`YYYY-MM-DD`, `""` clears) and replaces its
+linked goals and opportunities (slugs of the same project; others are refused, nothing is written). Comparison reads
+carry these fields plus `forecast` (latest due date of open tasks on its mappings and their solutions) and
+`conflicts` (`kind`: `late_for_goal`, `not_ready_for_window`, `window_missed`, `forecast_slip`, `undated`; with
+`message` and `object`). **get_roadmap(shipped_since?)** returns `items` (planned versions by target date),
+`unscheduled`, the `goals` (end dates) and `opportunities` (windows, e.g. campaigns) to plan against, and `timeline`.
+Put a campaign window on an opportunity with `update_opportunity(window_start, window_end)`.
 
 ---
 

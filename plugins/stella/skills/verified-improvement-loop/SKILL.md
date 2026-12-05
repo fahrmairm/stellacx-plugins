@@ -96,6 +96,7 @@ At the end of the window, or earlier when the kill threshold or a guardrail fire
 | target reached, guardrails hold | `verified` | `supported` | task closes as done |
 | off target but not at kill, guardrails hold | `fixing` | none | adjust the change, then call `experiment_start_window` again (at most `max_fix_rounds` = 2 rounds) |
 | still neutral after the fix rounds | `kept_new_hypothesis` | `inconclusive` | pass `follow_up_task`; register a new hypothesis on it within 3 days and Stella closes this task as `kept` |
+| target missed, but a person decides the change stays and another task carries the work | `not_verified_followup` | `refuted` or `inconclusive` | pass `follow_up_task`; the task closes, no PR is started |
 | kill hit, or a guardrail broke | `reverting` | `refuted` or `guardrail_breach` (or `inconclusive`) | undo the change first; on a task without a repository the task then closes as reverted |
 
 The verdict is posted as a task comment and written as evidence on `hypothesis_insight` (supporting or refuting it). A changed plan gets a Decision (`create_decision`). Then start the next loop from step 1 or step 2.

@@ -141,8 +141,8 @@ create_solution(
     opportunity_slugs=["STE-50"]
 )
 
-# 4b. Link an existing task to the opportunity (a task links to one object;
-#     one linked elsewhere is refused: move it with update_task(content_type=...))
+# 4b. Link an existing task to the opportunity (a task linked elsewhere keeps that
+#     primary link and gets an additional link here)
 update_opportunity(project_key="STE", slug="STE-50", add_task_slugs=["STE-1696"])
 
 # 5. Link solution to goal
@@ -180,7 +180,8 @@ experiment_record_reading(project_key="STE", slug="STE-<task>",
                           values={"primary": 0.0015, "guardrails": {"origin_p95_ms": 910}},
                           measured_at="2026-12-04T09:00:00+01:00", source="cloudflare zone analytics")
 
-# 6. Verdict: verified | fixing | kept_new_hypothesis | reverting (+ verdict). Posts a comment and
+# 6. Verdict: verified | fixing | kept_new_hypothesis | not_verified_followup (+ follow_up_task) |
+#    reverting (+ verdict). Posts a comment and
 #    writes evidence on hypothesis_insight (+ if supported, - if refuted).
 experiment_set_outcome(project_key="STE", slug="STE-<task>", outcome="verified",
                        learning="We observed 5xx at 0.15% with p95 within +2%, so we keep zero-downtime deploys.")

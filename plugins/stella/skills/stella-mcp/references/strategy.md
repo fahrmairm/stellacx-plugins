@@ -160,7 +160,7 @@ All create params + `status`, `weight`, `emoji`, `add_*_slugs`, `remove_*_slugs`
 ## Opportunities
 
 **get_opportunities(external_ref=None, include_custom_fields=False)**
-Returns all opportunities with: id, title, summary, type, status, insight_slugs, source_slugs, task_slugs, tag_names (plus the idea keys below).
+Returns all opportunities with: id, title, summary, type, status, window_start, window_end, insight_slugs, source_slugs, task_slugs, tag_names (plus the idea keys below).
 
 **create_opportunity()**
 | Parameter | Required | Type | Description |
@@ -175,6 +175,7 @@ Returns all opportunities with: id, title, summary, type, status, insight_slugs,
 | task_slugs | No | list[str] | Link tasks of the project (see "Linking tasks") |
 | mandatory | No | bool | Mandatory opportunity |
 | experiment, external_ref | No | dict, str | Draft measure-first block, import reference |
+| window_start, window_end | No | str | Time window (`YYYY-MM-DD`) in which it can be used, e.g. a campaign; an end before the start is refused |
 
 One call sets everything: an unknown status, insight, source or task slug refuses it and creates nothing.
 
@@ -195,6 +196,7 @@ One call sets everything: an unknown status, insight, source or task slug refuse
 | remove_source_slugs | list[str] | Remove from linked sources |
 | add_task_slugs / remove_task_slugs | list[str] | Link / unlink tasks (see "Linking tasks") |
 | tag_names | list[str] | Set tags |
+| window_start, window_end | str | Time window (`YYYY-MM-DD`, `""` clears); the journey roadmap checks versions against it |
 
 **delete_opportunity(slug)**
 
@@ -253,7 +255,7 @@ Mandatory direct insights must be validated before the solution can be approved.
 
 ### Linking tasks (STE-2504)
 
-A task links to **one** object (its own `content_type` / `object_id`), which `task_slugs` on `get_opportunities` / `get_solutions` read. `task_slugs` on create and `add_task_slugs` / `remove_task_slugs` on update set or clear that link; responses carry `linked_tasks` (create) or `task_slugs` (update). Refused, with nothing written: unknown or other-project slugs, a task already linked to another object (move it with `update_task(content_type=..., content_slug=...)`, which replaces the link), a task whose activity does not accept the type (e.g. `quickfix` on an opportunity), unlinking a task whose activity needs its object (`implement_solution`, `quickfix`, `experiment`), a slug in both lists, and a caller who may not change the task's definition. Adding a linked task or removing an unlinked one changes nothing.
+A task has one **primary** link (its own `content_type` / `object_id`) and may have **additional** links to more opportunities or solutions (STE-2584). `task_slugs` on `get_opportunities` / `get_solutions` lists every linked task, `additional_task_slugs` the additional ones; `get_task` shows `linked_object` (primary) and `additional_links`. `task_slugs` on create and `add_task_slugs` on update set the primary link of a task without one and add an additional link to a task linked elsewhere (the existing link stays); `remove_task_slugs` deletes the additional link or clears the primary one. Responses carry `linked_tasks` (create) or `task_slugs` / `additional_task_slugs` (update). Refused, with nothing written: unknown or other-project slugs, a task whose activity does not accept the type (e.g. `quickfix` on an opportunity), unlinking a task whose activity needs its object (`implement_solution`, `quickfix`, `experiment`), unlinking a primary link while the task has additional links (move it with `update_task(content_type=..., content_slug=...)`), a slug in both lists, and a caller who may not change the task's definition. Adding a linked task or removing an unlinked one changes nothing.
 
 ### Draft experiment on an idea (STE-2059)
 

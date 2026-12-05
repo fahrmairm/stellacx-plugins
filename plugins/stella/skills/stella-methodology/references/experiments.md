@@ -37,6 +37,10 @@ Testing in production is allowed for kind 1 if metric, baseline, success, kill a
 
 Windows are whole days (`window.length_days`), so XS and S register `length_days: 1`, M at most `3`.
 
+**At window end a done-check verifies itself:** with at least one reading in the window, none at or past the kill line, no broken guardrail and, where metrics are bound, no computed verdict `killed` or `needs_decision`, Stella records `verified` (verdict `supported`, learning "Verified automatically at window end …") and closes the task; nobody is asked and no agent is woken. A window without any reading asks too: verified has to mean measured, so record a reading (`experiment_record_reading`) before the window ends. Any signal asks as before: a person gets the window-end decision, an agent a wake to decide. Set `"auto_verify": false` on the block to always decide yourself. Product experiments (`kind: "product"`, experiment tasks) always go to their decider.
+
+**Bound metrics: Stella reads it.** When the primary metric and every non-optional guardrail of a done-check are bound to project metrics (`metric_slug`) and the `experiment-review` flag is on, no agent is woken to verify it: Stella takes a `computed` reading from the metric values at each daily check time and at window end, reverts at once (verdict `refuted`) when the verdict is `killed` while the window is open, closes the task when the final verdict is `verified`, and otherwise asks the decider at window end. Data older than 48 h never verifies. Bind the metrics when you register a done-check whose numbers Stella already has (CI and deploy health metrics exist for every repo connector).
+
 **A hypothesis lives on an insight or a solution, and its experiment gets its own task.** Anything that needs **7 days or more**, or adoption, behaviour or KPI movement:
 1. Create a `theory` insight with the hypothesis (or use the solution it tests).
 2. Create an **"Experiment: <short hypothesis>"** task linked to it (its linked object), with the full registration in `results.experiment` and `kind: "product"`.
@@ -54,12 +58,13 @@ Stella **nudges, never refuses**: `create_task`, `update_task` and `experiment_s
 4. Close the source task once its done-check passes.
 5. Comment on both tasks, each naming the other.
 
-**Kind-1 lifecycle:** `pre_registered`, `implementing`, `merged` (then Online), `verifying`, then one of `verified`, `fixing`, `kept_new_hypothesis` (becomes `kept`) or `reverting` (ends as `reverted`).
+**Kind-1 lifecycle:** `pre_registered`, `implementing`, `merged` (then Online), `verifying`, then one of `verified`, `fixing`, `kept_new_hypothesis` (becomes `kept`), `not_verified_followup` or `reverting` (ends as `reverted`).
 - `pre_registered`: block complete (no dispatch without metric, direction, baseline, target, kill, at least one guardrail, window).
 - `verifying`: entered automatically when the PR is Online; the task stays open; window starts at `online_at`.
 - `verified`: target hit and all guardrails within tolerance; task closes done, verdict `supported`.
 - `fixing`: off target but not at kill and guardrails hold. The same agent opens a fix PR; the window restarts when it is Online. The agent gets at most 2 fix rounds (`max_fix_rounds`), then the next end-of-window verdict is final.
 - `kept_new_hypothesis`: still neutral (`inconclusive`) after the fix rounds. The agent proposes a new hypothesis with new pre-registered thresholds on a follow-up task; once registered, this task closes done as kept. No new registration within 3 days: the kill path runs (`reverting`).
+- `not_verified_followup`: the target was missed (`refuted` or `inconclusive`), but a person decides the change stays and a follow-up task carries the remaining work. The task closes done; no PR is started.
 - `reverting -> reverted`: kill threshold hit or a guardrail breached. Flag off (if any), revert PR; closes done with verdict `refuted`, `guardrail_breach` or `inconclusive`.
 - **Phase `kept`:** after `kept_new_hypothesis`, once the new registration exists, the old task closes as `kept`. A change made without a repository (pricing, copy, an email, a process) has no PR to go Online, so its window is opened by hand when the change is live (`experiment_start_window`).
 - The step-by-step loop for people and outside organizations is the `verified-improvement-loop` skill (served over MCP and in the plugin).
