@@ -72,7 +72,7 @@ Store it as a theory insight with `create_insight(project_key, title=<hypothesis
 
 - **target**: success. Reach it by the end of the window with every guardrail holding, and the verdict is `supported`.
 - **kill**: failure. If the metric reaches it (or a guardrail breaks), stop early and undo the change.
-- **guardrails**: at least one other metric the change must not break, with a tolerance: `ceiling`, `floor`, `tolerance_value` (with `tolerance_kind: "max_ratio"`, e.g. 1.1 = at most +10%) or `failure_count_ceiling`.
+- **guardrails**: at least one other metric the change must not break, with a tolerance: `ceiling`, `floor`, `tolerance_value` (with `tolerance_kind: "max_ratio"`, e.g. 1.1 = at most +10%) or `failure_count_ceiling`, or a `bound` text such as "at most 979 ms" (a target or kill may be text too, e.g. "under 0.2%").
 - **window.length_days**: how long to measure. The default is **7** days. Pick enough days to collect a meaningful sample.
 - Do not write `phase`, `phase_history`, `registered_at`, `window.start` / `window.end`, `fix_round` or `verdict`. Stella sets them.
 

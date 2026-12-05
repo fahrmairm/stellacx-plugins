@@ -42,7 +42,7 @@ Stella only nudges: `create_task`, `update_task` and `experiment_start_window` r
 
 ## Registration (`pre_registered`)
 
-A block is complete when it has `primary.metric`, `primary.direction` (`increase`/`decrease`, or `up`/`higher` and `down`/`lower`), `primary.baseline`, `primary.target`, `primary.kill`, at least one guardrail with a tolerance (`tolerance_value`, `ceiling`, `floor` or `failure_count_ceiling`) and `window.length_days` (default 7). Stella:
+A block is complete when it has `primary.metric`, `primary.direction` (`increase`/`decrease`, or `up`/`higher` and `down`/`lower`), `primary.baseline`, `primary.target`, `primary.kill`, at least one guardrail with a tolerance (`tolerance_value`, `ceiling`, `floor`, `failure_count_ceiling` or `bound`) and `window.length_days` (default 7). Targets, kills and `bound` may be text such as "at most 979 ms" or "under 0.2%" (or `{"comparator": "at_most", "value": 979, "unit": "ms"}`); unreadable text is listed in `missing`. Stella:
 - stamps `registered_at` with its own clock the first time a complete block is saved;
 - reports `experiment_registration` (`complete`, `missing`) on every `update_task` that sends the block;
 - refuses to dispatch a **coding** task whose block is incomplete. It waits behind an `experiment_registration` gate that names the missing fields.
