@@ -80,6 +80,7 @@ Store it as a theory insight with `create_insight(project_key, title=<hypothesis
 
 - **A change you make yourself** (no repository in Stella): ship it, then call `experiment_start_window(project_key, slug, started_at=<ISO with tz when it went live>, note=...)`. The window cannot start before the registration or in the future. The phase becomes `verifying`, and `window.start` / `window.end` are set.
 - **A coding task** with a repository: Stella's pipeline opens the window by itself when the pull request is Online.
+- **A done-check a script can read** (an HTTP status, a field in an API answer, a tool that accepts a parameter): commit an executable check script under `.stella/checks/` in the task's pull request and name it in the block before the window opens, `"check": {"script": ".stella/checks/<name>"}`. Each verification wake then runs it first, in a sandbox, and ends without a model call when its answer settles the wake. `references/check-scripts.md` has the JSON contract, the sandbox limits and the agent fallback.
 
 ## Step 5: Re-measure
 
@@ -110,3 +111,6 @@ When the project flag `experiment-review` is on and the block binds its metrics 
 
 - `references/lifecycle.md`: the three kinds of experiments, every phase, the kill and keep policy, and what Stella does on its own.
 - `references/examples.md`: two complete registrations (a product KPI and a technical metric).
+<!-- stella-skill: scope=mcp:write -->
+- `references/check-scripts.md`: a check script that reads a done-check before the model starts (where it lives, its stdout contract, the sandbox).
+<!-- /stella-skill -->

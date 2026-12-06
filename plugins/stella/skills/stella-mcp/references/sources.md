@@ -35,7 +35,7 @@ get_sources(project_key="DPP", account_slug="A-4")
 ```
 
 **update_source(slug, ...)**
-All create_source params except `connector_type`. Supports `connector_config` for partial updates (merges with existing config). `account_slug=""` clears the account; `participant_slugs` / `participant_emails` replace the participants (`[]` clears), `add_participant_slugs` / `remove_participant_slugs` change them. A new account keeps the participants, so they must be its members too.
+All create_source params except `connector_type`. Supports `connector_config` for partial updates (merges with existing config). `account_slug=""` clears the account; `participant_slugs` / `participant_emails` replace the participants (`[]` clears), `add_participant_slugs` / `remove_participant_slugs` change them. A new account keeps the participants, so they must be its members too. `store_description_as_file=True` converts an existing description-only text source (no connector, media type empty/`text`/`text/plain`) into a file-backed `.txt` in place (STE-2931): same slug, account and participants, the text stays in `description`, the result adds `connector_type`, `file_path`, `media_type`; other sources are refused unchanged.
 
 ```python
 # Update source URL (connector_config merges with existing)

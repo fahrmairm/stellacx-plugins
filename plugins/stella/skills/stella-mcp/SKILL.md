@@ -63,6 +63,7 @@ In the lists below, read tools are in the Get column or marked *(read)*; everyth
 | References | `get_references` / `get_unreferenced_datapoints` | — (via evidence) | — | — |
 | Customers | `get_customers` | `create_customer` | `update_customer` | `delete_customer` |
 | Customer accounts | `get_accounts` (`kind=`) | `create_account` | `update_account` | — |
+| Account profile values (with source + confidence) | `get_account_attributes`, `get_account_suggestions` | `upsert_account_attribute`, `submit_account_suggestions` | `decide_account_suggestions` (person), `update_account(attributes=)` | — |
 | Competitors (accounts with `kind=competitor`) | `get_competitor_watchlist` | `upsert_competitor` / `record_competitor_change` | `upsert_competitor` | — |
 | Account monitoring (catalog criteria per customer account) | `get_account_monitoring` / `get_due_monitoring_checks` / `get_monitoring_proposals` / `get_monitoring_catalog` | `submit_monitoring_check` / `decide_monitoring_proposal` | `upsert_monitoring_criterion` | — |
 | Decisions | `get_decisions` | `create_decision` | `update_decision` | — |
@@ -131,7 +132,7 @@ that is a person's relationship (someone at a rival). People join an account as 
 - `query_analytics_events` / `check_touchpoint_match` / `get_product_adoption` *(read)* - Analytics event querying with aggregation; verify a touchpoint's match against a test visit; how the project's own product is adopted by its users
 - `submit_stella_feedback` *(write, but allowed for read-only credentials)* - Feedback about Stella itself (no project_key, any credential incl. read-only)
 - `submit_agent_feedback` *(write)* - Agent self-reported feedback into a project you can write
-- `get_surveys` / `get_survey_submissions` *(read)*, `create_survey` / `update_survey` / `issue_survey_widget_key` *(write)* - Feedback widget setup (create, origins, embed key + snippet)
+- `get_surveys` / `get_survey_submissions` *(read)*, `create_survey` / `update_survey` / `issue_survey_widget_key` *(write)* - Feedback widget setup (create, origins, embed key + snippet); `configure_survey_questionnaire` / `create_survey_round` / `send_survey_round` *(write)*, `get_survey_rounds` *(read)* - questionnaires with areas and thresholds, account survey rounds
 - `request_upload_url` *(write)* - Get temporary upload URL for file attachments
 - `get_my_profile` *(read)* / `update_my_profile` *(write)* - Your own name, role and profile picture (people via OAuth, external agents via their own key)
 

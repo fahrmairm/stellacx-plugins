@@ -32,3 +32,19 @@ Creates a `feedback_widget` survey; its connector, source and default questions 
 
 **issue_survey_widget_key(project_key, survey_id, name)** (admin)
 Returns `api_key` (plaintext, shown once) and the ready `embed_snippet` (`<script src="…/api/v1/surveys/widget.js?key=…" async>`). Warns if the survey has no allowed origins.
+
+## Questionnaires and survey rounds
+
+**create_survey(..., survey_type="link")** creates a questionnaire answered through personal links instead of a widget.
+
+**configure_survey_questionnaire(project_key, survey_id, template?, questions?)** (admin)
+`template`: `scale` ({"min": 1, "max": 5, "labels": {...}}), `areas` ([{key, label}]), `thresholds` ([{level, label, below, scope: item|area|"", create_task}]; the lowest matching `below` wins, e.g. below 3 = action needed, below 4 = improvement potential), `contact_roles` (member roles to pick the survey contact from). `questions` replaces the questions by `key`: [{key, label, type: rating|nps|text|choice, area, required, scale, choices}]. Keys stay stable; earlier submissions keep the version they answered.
+
+**create_survey_round(project_key, survey_id, title, account_slugs?, contacts?, send=false)** (admin)
+One personal link per customer account (or `account_slugs`) for its survey contact; `contacts` maps account slug to customer slug. `send=true` mails the links. Accounts without a contact stay `pending`.
+
+**send_survey_round(project_key, round_id, remind=false, close=false)** (admin)
+Mails pending links and opens the round, or reminds unanswered ones, or closes the round.
+
+**get_survey_rounds(project_key, survey_id?, round_id?)**
+Response status per account, area averages with threshold levels, NPS and follow-up tasks. A low-scoring response creates a task for the account owner when its threshold rule has `create_task`.

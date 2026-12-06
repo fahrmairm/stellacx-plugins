@@ -1,6 +1,13 @@
 {
   "versions": [
     {
+      "version": "0.6.1",
+      "date": "2026-12-06",
+      "changes": [
+        "The Stella skill covers questionnaire surveys and account survey rounds (configure_survey_questionnaire, create_survey_round, send_survey_round, get_survey_rounds)."
+      ]
+    },
+    {
       "version": "0.6.0",
       "date": "2026-12-04",
       "changes": [

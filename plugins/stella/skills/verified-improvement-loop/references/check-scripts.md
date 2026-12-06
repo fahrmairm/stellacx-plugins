@@ -1,0 +1,61 @@
+<!-- stella-skill-file: scope=mcp:write -->
+# Check scripts: a done-check without a model
+
+A coding task's done-check is woken daily, after each production deploy and at window end (`references/lifecycle.md`). Each wake is a full agent run, although most done-checks are one request and a comparison. A **check script** does that part instead: the local helper runs it in a sandbox before the model starts, and when its answer settles the wake, the run ends with no model call (STE-2781).
+
+## When to add one
+
+Add one when the reading is **deterministic and scriptable**: an HTTP status, a field in an API answer, a tool that accepts a parameter, a count from Stella's MCP tools, a number from a public endpoint. Skip it when the reading needs judgment (reading logs for "anything odd", comparing screenshots, qualitative feedback), and skip it when the primary metric and every guardrail are bound metrics (`metric_slug`): Stella already reads those itself.
+
+A script never decides an outcome on its own: Stella applies the block's rules to its reading, and anything it cannot settle goes to the agent.
+
+## Where it lives
+
+- A file under **`.stella/checks/`** in the task's repository, **executable** (`chmod +x`, with a shebang), **committed in the task's own pull request** next to the change it checks.
+- The helper runs the file as committed at the **live commit** (the merge sha that is Online): an uncommitted, modified or untracked file is refused. Only a reviewed, merged pull request can change what runs; Stella stores only the path.
+- Name it in the block **before the window opens**, together with the rest of the done-check:
+  `"check": {"script": ".stella/checks/<name>", "timeout_seconds": 120}` (`timeout_seconds` 1 to 600, the default 120). The path must be relative, under `.stella/checks/`, without `.` or `..` parts. While the phase is `verifying`, `update_task` keeps the stored `check`, so the verifying agent cannot change its own check mid-window; a person can change it.
+- The example `.stella/checks/mcp_tool_accepts.py` in Stella's own repository asks Stella's MCP server whether a tool accepts a parameter. Copy it and change its two constants for a check of that kind.
+
+## The contract: one JSON object on stdout
+
+Exit with code 0 and print exactly one JSON object:
+
+```json
+{"status": "pass", "reading": {"values": {"primary": 1, "guardrails": {"error_rate": 0.002}},
+                               "measured_at": "2026-12-05T09:00:00+00:00", "source": "GET /health"},
+ "kill": {"verdict": "refuted", "reason": "..."}, "note": "one line for the run and the agent"}
+```
+
+- `status`: `pass` (the done-check holds), `fail` (it does not) or `escalate` (the script cannot tell: let the agent look).
+- `reading`: what `experiment_record_reading` takes. `values` has at least one of `primary`, `guardrails` (`{id: value}`, the ids of the block's guardrails) or `diagnostics`; `measured_at` with a time zone; `source` saying where it was measured. Send a reading with every `pass` and `fail`.
+- `kill` (optional, only with `fail`): the early-kill rule fired. `verdict` is `refuted` or `guardrail_breach`.
+- `note` (optional): one line.
+
+What Stella does with it:
+
+| Script result | Wake | What happens |
+|---|---|---|
+| `pass` | daily / deploy | reading recorded, run ends |
+| `pass` | window end | reading recorded, outcome `verified`, run ends |
+| `fail`, no `kill` | daily / deploy | reading recorded, run ends (the next wake reads again) |
+| `fail` + `kill` | any | reading recorded, outcome `reverting` with the kill's verdict, run ends |
+| `fail`, no `kill` | window end | reading recorded, the agent decides |
+| `escalate`, a crash, a non-zero exit, a timeout, output that is not this JSON, a refused reading or outcome | any | the agent takes over |
+
+Only a `pass` with a recorded reading can verify a task. A product experiment's wake only records: its window end and a kill go to the agent.
+
+## The sandbox
+
+The script runs on the helper of the task's local runtime (never on the Stella server), as `argv=[script]` with the checkout as its working folder:
+
+- **Writes** only to its scratch folder, `TMPDIR`. The checkout is read-only, so a script cannot build, install packages or use a virtualenv: write it with the standard library of the machine's interpreter (`/usr/bin/python3` on macOS is 3.9), or as a shell script.
+- **Network** is on (IP traffic): it may call Stella, the product or any public endpoint. Unix sockets are not (no Docker, no ssh-agent).
+- **Reads** nothing in the deny lists: `~/.ssh`, `~/.aws`, `~/.claude`, `~/.codex`, `gh` and cloud credentials, the macOS Keychain.
+- **Environment**: only `PATH`, `HOME`, `LANG`, `TMPDIR`, `UV_NO_CACHE`, `STELLA_URL`, `STELLA_PROJECT_KEY`, `STELLA_TASK_SLUG` and `STELLA_RUN_MCP_TOKEN`, the run's own MCP key (send it as `Authorization: Bearer …` to `$STELLA_URL/mcp`; it is revoked when the run ends). No API keys, no Claude or GitHub login.
+- **Time**: at most `timeout_seconds`; the first 64 KB of stdout and the last 4 KB of stderr are kept.
+- A machine without an OS sandbox (`sandbox-exec` on macOS, a working `bwrap` on Linux) never starts the script.
+
+## The agent fallback
+
+Whenever the script does not settle the wake (it escalates, fails, crashes, times out, is refused; or the runtime is a server or cloud runtime, or the helper is too old to run scripts), the agent is woken as before. Its prompt names the script and carries its output, fenced as data. It takes the reading itself, may run the script, and acts on the block as usual. So a check script is never the only way a done-check gets read: keep the block's instructions complete for the agent too.
