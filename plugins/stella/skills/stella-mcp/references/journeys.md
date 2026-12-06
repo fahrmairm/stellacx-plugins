@@ -120,13 +120,21 @@ mapping; store one with `set_step_mappings` (only `variant_step_slug`) when a st
 It is a roadmap item like any version, and `promote_journey_variant` publishes the journey (nothing becomes legacy).
 
 **Roadmap (when a version ships):** a comparison is a roadmap item. `update_journey_comparison(planned_start?,
-target_date?, shipped_on?, goal_ids?, opportunity_ids?)` sets its dates (`YYYY-MM-DD`, `""` clears) and replaces its
-linked goals and opportunities (slugs of the same project; others are refused, nothing is written). Comparison reads
-carry these fields plus `forecast` (latest due date of open tasks on its mappings and their solutions) and
-`conflicts` (`kind`: `late_for_goal`, `not_ready_for_window`, `window_missed`, `forecast_slip`, `undated`; with
-`message` and `object`). **get_roadmap(shipped_since?)** returns `items` (planned versions by target date),
+target_date?, shipped_on?, goal_ids?, opportunity_ids?, add_task_slugs?, remove_task_slugs?)` sets its dates
+(`YYYY-MM-DD`, `""` clears), replaces its linked goals and opportunities (slugs of the same project; others are
+refused, nothing is written) and links tasks or epics to the version (a task linked elsewhere keeps that link, so
+one epic can feed several versions). Comparison reads carry these fields plus `task_slugs`, `forecast` (latest due
+date, or epic ETA, of open tasks on its mappings, their solutions and the version itself), `forecast_blocked`
+(`null`, or `reason` and `tasks_without_due_date`: set `due_date` on those with `update_task`) and `conflicts`
+(`kind`: `late_for_goal`, `not_ready_for_window`, `window_missed`, `forecast_slip`, `undated`; with `message` and
+`object`). A slip is the `forecast_slip` entry in `conflicts`, not a field. **get_roadmap(shipped_since?, include_siblings=false)** returns `items` (planned versions by target date),
 `unscheduled`, the `goals` (end dates) and `opportunities` (windows, e.g. campaigns) to plan against, and `timeline`.
-Put a campaign window on an opportunity with `update_opportunity(window_start, window_end)`.
+`include_siblings=true` also lists the planned versions of the workspace's other projects you may read. Every item,
+conflict, goal and opportunity then names its `project_key` (edit an item with that key), and `siblings` lists those
+projects.
+Put a campaign window on an opportunity with `update_opportunity(window_start, window_end)`. The window is a
+ready-by period, not the work period: the work goes on `planned_start` / `target_date`, and a linked version must be
+live when the window opens (target after `window_start`: `not_ready_for_window`; after `window_end`: `window_missed`).
 
 ---
 
