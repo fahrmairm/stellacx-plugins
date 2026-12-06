@@ -39,6 +39,27 @@ A project measures its own site's edge health (edge 5xx share, origin p95) throu
 
 ---
 
+## Commercial register (North Data)
+
+German company facts (legal form, register, address, status, management, shareholders, register events, publications) come from the organization's **North Data** connector (type `northdata`; the project's own, else the organization's). People paste the API key in the UI; agents never handle it. Responses are cached per organization (default 7 days), so repeated lookups make no paid call. Load the `commercial-register` agent skill for the workflow; details in `docs/development/connectors.northdata.md`.
+
+- `search_commercial_register(project_key, name, city="", limit=5, refresh=false)` (`mcp:read`): up to 10 `results` (`name`, `legal_form`, `register` with `register_key`, `city`, `status`, `source_url`). Every company in a result is billed: keep `limit` small.
+- `get_commercial_register(project_key, register_key?, register_id?, register_city?, name?, city?, account_slug?, sections?, refresh=false)` (`mcp:read`): `company`, `source_url`, and by default `roles`, `shareholders` and `events`; `documents` on request (a second call). `account_slug` links the company to the account, and later a call with only `account_slug` is enough. Every result carries `cache` (`hit`, `fetched_at`, `expires_at`). Without a connector: `status` `not_configured`; an unknown company: `not_found`; North Data failure: `error`. Never returns the key.
+
+---
+
+## Account monitoring
+
+A project's monitoring catalog lists criteria (area, severity, review interval, preferred sources, research instructions) checked at every customer account. A scheduled agent run (load the `account-monitoring` agent skill) researches the due checks and submits each result; only changes wait for a person. Details in `docs/development/customers.monitoring.md`.
+
+- `get_monitoring_catalog(project_key, include_inactive=false)` / `upsert_monitoring_criterion(project_key, key, name?, area?, severity?, review_interval_days?, preferred_sources?, instructions?, position?, is_active?)`: a new criterion needs `name` and `area`; `None` leaves a field unchanged. Seed a whole catalog with `manage.py load_monitoring_catalog <KEY> --preset tec4u`.
+- `get_due_monitoring_checks(project_key, account_slug?, limit=25)`: (account, criterion) pairs never checked or past `next_due_at`, with `current_status` / `current_finding`; `total_due` counts all.
+- `submit_monitoring_check(project_key, account_slug, criterion_key, status, finding?, sources?)`: `status` ok/watch/critical/not_applicable, `sources` http(s) URLs (required unless not_applicable). The confirmed status again (or `ok` on a criterion never assessed) is `result: "confirmed"` and only refreshes the check's date and sources; anything else is `result: "proposed"`.
+- `get_monitoring_proposals(project_key, account_slug?)` / `decide_monitoring_proposal(project_key, proposal_id, decision, note?, create_task?, task_title?, task_due_date?)`: `accept` writes status, finding and sources and adds a timeline entry; `reject` keeps the prior state; `create_task=true` (accept only) creates a task linked to the account. Agents cannot decide.
+- `get_account_monitoring(project_key, account_slug, area?, history_limit=20)`: the grid by area, `summary` (counts, `worst_status`, `risks`) and decided proposals as `history`. `get_accounts` carries the same `summary` as `monitoring`.
+
+---
+
 ## Agents
 
 Agent lifecycle and run management tools. Primarily used by agents themselves.

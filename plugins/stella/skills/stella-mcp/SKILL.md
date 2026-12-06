@@ -51,7 +51,7 @@ In the lists below, read tools are in the Get column or marked *(read)*; everyth
 | Entity | Get | Create | Update | Delete |
 |--------|-----|--------|--------|--------|
 | Goals | `get_goals` / `get_experiment_verdict` / `get_weekly_review` | `create_goal` | `update_goal` | `delete_goal` |
-| Metrics | `get_metrics` | `create_metric` / `record_metric_value` | `update_metric` | `delete_metric` |
+| Metrics | `get_metrics` | `create_metric` / `record_metric_value` | `update_metric` / `update_metric_value` | `delete_metric` / `delete_metric_value` |
 | Insights | `get_insights` | `create_insight` | `update_insight` | `delete_insight` |
 | Opportunities | `get_opportunities` | `create_opportunity` | `update_opportunity` | `delete_opportunity` |
 | Solutions | `get_solutions` / `get_solution` | `create_solution` | `update_solution` | `delete_solution` |
@@ -64,6 +64,7 @@ In the lists below, read tools are in the Get column or marked *(read)*; everyth
 | Customers | `get_customers` | `create_customer` | `update_customer` | `delete_customer` |
 | Customer accounts | `get_accounts` (`kind=`) | `create_account` | `update_account` | — |
 | Competitors (accounts with `kind=competitor`) | `get_competitor_watchlist` | `upsert_competitor` / `record_competitor_change` | `upsert_competitor` | — |
+| Account monitoring (catalog criteria per customer account) | `get_account_monitoring` / `get_due_monitoring_checks` / `get_monitoring_proposals` / `get_monitoring_catalog` | `submit_monitoring_check` / `decide_monitoring_proposal` | `upsert_monitoring_criterion` | — |
 | Decisions | `get_decisions` | `create_decision` | `update_decision` | — |
 | Content | `get_content` / `list_contents` / `get_content_adoption` | `create_content` | `update_content` | `archive_content` |
 | Notes | `get_note` / `list_notes` | `create_note` | `update_note` | `delete_note` |
@@ -305,7 +306,7 @@ keys) attribute writes to the user named by `agent_email`, so pass it.
 
 ### 7. Metric values: one per `measured_at`, and timezones are required
 
-`record_metric_value` refuses a second value at the same `measured_at` (it never overwrites) and a `measured_at` without a timezone. To correct a value, record the correction with its own timestamp and say so in `notes`. A metric assigned to a key result stays assigned only while that key result exists: `update_goal(key_results=[...])` replaces the key results, so assign experiment metrics to the goal (`goal_slug`) when the key results may still change.
+`record_metric_value` refuses a second value at the same `measured_at` (it never overwrites) and a `measured_at` without a timezone. To fix one wrong manual value (wrong number or wrong `measured_at`), use `update_metric_value` or `delete_metric_value` with a `reason`; never `delete_metric`, which drops the whole history. A metric assigned to a key result stays assigned only while that key result exists: `update_goal(key_results=[...])` replaces the key results, so assign experiment metrics to the goal (`goal_slug`) when the key results may still change.
 
 <!-- /stella-skill -->
 
