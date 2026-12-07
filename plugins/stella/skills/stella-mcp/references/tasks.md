@@ -69,6 +69,7 @@ Task payloads are compact by default and omit `description` and `results` unless
   "outcomes": {"verified": "...", "fixing": "...", "reverting": "..."},
   "early_kill": ["<rule that ends the experiment before window end>"],
   "max_fix_rounds": 2,
+  "auto_revert": false,
   "flag": {"name": null, "how_to_disable": "..."},
   "phase": "pre_registered",
   "registered_at": "<ISO timestamp with offset>",
@@ -81,6 +82,10 @@ Task payloads are compact by default and omit `description` and `results` unless
 }
 ```
 Notes on the block (spec: wiki STE-1524): `phase` carries the lifecycle (`pre_registered -> implementing -> merged -> online -> verifying -> verified | fixing | kept_new_hypothesis | reverting -> reverted`; Stella writes it). Registration is not edited: changes before work starts go into `amendments` with a reason; after merge nothing in `primary`, `guardrails`, `window` or `outcomes` may change. Default `window.length_days` for kind 1 is 7. `removal_task` is the slug of the removal task Stella files on a kill (due in 14 days). `kind` is `technical` (kind 1, block on the implementation task) or `product` (kind 2, block on its own experiment task, with the implementation tasks as predecessors).
+
+**Reverting is opt-in (STE-2981).** `auto_revert` (default `false`; only a person sets it, an agent's change is ignored and listed in `ignored_keys`) decides what a kill signal does. Without it an agent's `experiment_set_outcome(outcome="reverting")`, a check script's kill and the computed verdict's kill revert nothing: Stella asks the task's decider behind a revert-decision gate (the reply keeps `phase: "verifying"` and carries `revert_decision`), the change stays live, and the decider sets the outcome or keeps verifying. A second call in the same window asks nothing new until the window has ended. With `"auto_revert": true` a kill reverts at once, as before. A person's `reverting` always reverts.
+
+**Overturning a revert (STE-2984).** A `reverting` verdict that turns out wrong (an outage made the reading) is cancelled with `experiment_set_outcome(..., outcome="verified", learning="<why>")` by the task owner or a project admin, while the revert PR has not merged. Stella cancels the revert run, turns the flag back on, cancels the removal task, marks `kill.overturned` and closes the task as verified; close a revert PR that is still open on GitHub yourself.
 
 **Neutral outcome.** After `max_fix_rounds` a neutral result (`inconclusive`) is not auto-reverted. To keep it, register a new `results.experiment` (new `registered_at`, thresholds, guardrails, window) on a follow-up task, then call `experiment_set_outcome(..., outcome="kept_new_hypothesis", follow_up_task=<slug>)`; the old task closes done as kept. No new registration within 3 days of the verdict: the kill path runs (flag off or revert PR, removal task). Neutral counts as fail unless it is groundwork a named open task depends on.
 
