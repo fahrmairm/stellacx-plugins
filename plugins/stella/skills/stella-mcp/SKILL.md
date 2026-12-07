@@ -50,7 +50,7 @@ In the lists below, read tools are in the Get column or marked *(read)*; everyth
 
 | Entity | Get | Create | Update | Delete |
 |--------|-----|--------|--------|--------|
-| Goals | `get_goals` / `get_experiment_verdict` / `get_weekly_review` | `create_goal` | `update_goal` | `delete_goal` |
+| Goals | `get_goals` / `get_experiment_verdict` / `get_weekly_review` | `create_goal` | `update_goal` / `experiment_bind_metric` | `delete_goal` |
 | Metrics | `get_metrics` | `create_metric` / `record_metric_value` | `update_metric` / `update_metric_value` | `delete_metric` / `delete_metric_value` |
 | Insights | `get_insights` | `create_insight` | `update_insight` | `delete_insight` |
 | Opportunities | `get_opportunities` | `create_opportunity` | `update_opportunity` | `delete_opportunity` |

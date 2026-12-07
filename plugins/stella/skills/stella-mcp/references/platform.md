@@ -46,6 +46,7 @@ A project defines the fields of its account profile as attributes (`key`, `label
 - `get_account_attributes(project_key, include_inactive=false)` / `upsert_account_attribute(project_key, key, label?, type?, group?, choices?, help_text?, position?, is_active?)`: the schema.
 - `submit_account_suggestions(project_key, account_slug, suggestions, note="")`: `suggestions = {key: {value, source, confidence, source_title?, source_kind?}}`; one reviewable set per call (a newer one supersedes the pending one). Review defaults: same value → `confirmed` at once; empty field + medium/high → `accept` (preselected); empty + low → `skip`; another value present → `keep`.
 - `get_account_suggestions(project_key, account_slug?, status="pending", limit=20)`; `decide_account_suggestions(project_key, suggestion_set_id, accept=[keys] | reject=true)`: a person only, agents are refused.
+- Parent accounts (portfolio companies): `create_account` / `update_account(parent_slug=)` (`""` clears; cycles refused); every account returns `parent` and `children`; `get_accounts(parent_slug=)` lists the children with a `rollup` (children count, open goals, health bands, last touch; `null` without portfolio access).
 - `get_accounts` returns `profile` (`values` with provenance, `pending_suggestion_set`); `update_account(attributes={key: value})` sets values by hand (provenance manual; the earlier source stays in the history).
 
 ---
