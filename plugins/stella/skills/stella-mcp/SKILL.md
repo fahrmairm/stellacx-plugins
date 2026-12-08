@@ -50,10 +50,10 @@ In the lists below, read tools are in the Get column or marked *(read)*; everyth
 
 | Entity | Get | Create | Update | Delete |
 |--------|-----|--------|--------|--------|
-| Goals | `get_goals` / `get_experiment_verdict` / `get_weekly_review` | `create_goal` | `update_goal` / `experiment_bind_metric` | `delete_goal` |
+| Goals | `get_goals` / `get_experiment_verdict` / `get_weekly_review` / `check_experiment_block` | `create_goal` | `update_goal` / `experiment_bind_metric` | `delete_goal` |
 | Metrics | `get_metrics` | `create_metric` / `record_metric_value` | `update_metric` / `update_metric_value` | `delete_metric` / `delete_metric_value` |
 | Insights | `get_insights` | `create_insight` | `update_insight` | `delete_insight` |
-| Opportunities | `get_opportunities` | `create_opportunity` | `update_opportunity` | `delete_opportunity` |
+| Opportunities | `get_opportunities` / `get_opportunity` | `create_opportunity` | `update_opportunity` | `delete_opportunity` |
 | Solutions | `get_solutions` / `get_solution` | `create_solution` | `update_solution` | `delete_solution` |
 | Personas | `get_personas` | `create_persona` | `update_persona` | `delete_persona` |
 | Interactions | `get_interactions` | `create_interaction` / `create_journey` / `add_interaction_steps` | `update_interaction` / `update_interactions_bulk` | `delete_interaction` |
@@ -63,6 +63,7 @@ In the lists below, read tools are in the Get column or marked *(read)*; everyth
 | References | `get_references` / `get_unreferenced_datapoints` | — (via evidence) | — | — |
 | Customers | `get_customers` | `create_customer` | `update_customer` | `delete_customer` |
 | Customer accounts | `get_accounts` (`kind=`) | `create_account` | `update_account` | — |
+| Sales deals / pipeline (manual; CRM deals read-only) | `get_deals`, `get_accounts` (`deals`) | `create_deal` | `update_deal` | — |
 | Account profile values (with source + confidence) | `get_account_attributes`, `get_account_suggestions` | `upsert_account_attribute`, `submit_account_suggestions` | `decide_account_suggestions` (person), `update_account(attributes=)` | — |
 | Competitors (accounts with `kind=competitor`) | `get_competitor_watchlist` | `upsert_competitor` / `record_competitor_change` | `upsert_competitor` | — |
 | Account monitoring (catalog criteria per customer account) | `get_account_monitoring` / `get_due_monitoring_checks` / `get_monitoring_proposals` / `get_monitoring_catalog` | `submit_monitoring_check` / `decide_monitoring_proposal` | `upsert_monitoring_criterion` | — |
@@ -99,7 +100,7 @@ that is a person's relationship (someone at a rival). People join an account as 
 - `get_playbooks` *(read)* / `register_playbook` *(write)* - Project playbooks: document pages served as skills to the project's agents (see `references/collaboration.md`)
 - `get_skill_version_scores` *(read)* - Outcome scores (n, mean, 95% interval) per version of a skill's runs, with a comparison of two versions
 - `list_skill_change_proposals` / `get_skill_change_proposal` *(read)*, `decide_skill_change_proposal` / `conclude_skill_change_proposal` *(admin)* - Review optimizer SKILL.md proposals; accepting opens a PR task with an experiment
-- `get_customer_activities` *(read)* / `log_customer_activity` *(write)* - Customer activity tracking
+- `get_customer_activities` *(read)* / `log_customer_activity` / `update_customer_activity` *(write)* - Customer activity tracking (`planned=true` for a meeting not held yet)
 - `resolve_slug` *(read)* - Universal slug resolution across all entity types
 - `search_entities` *(read)* - Global search bar equivalent: fuzzy slug/title search across entity types, returns deep links
 

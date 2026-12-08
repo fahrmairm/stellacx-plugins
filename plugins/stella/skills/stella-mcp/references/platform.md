@@ -51,6 +51,17 @@ A project defines the fields of its account profile as attributes (`key`, `label
 
 ---
 
+## Sales deals and pipeline
+
+An account's deals come from a CRM sync (`origin: "crm"`, read-only) or are recorded by hand (`origin: "manual"`, STE-3044). Details in `docs/development/customers.accounts.md` ("Deals").
+
+- `create_deal(project_key, account_slug, name, stage="lead", amount?, currency?, close_date?)`: stage is lead, meeting, pilot, contract, won or lost (won and lost close it); nothing is written to the CRM.
+- `update_deal(project_key, deal_id, name?, stage?, amount?, currency?, close_date?)`: manual deals only (`editable: true`); `""` clears amount, currency or close date.
+- `get_deals(project_key, stage?, include_closed=false)`: the pipeline by stage with count and amount per currency; `get_accounts` lists each account's `deals`.
+- A CRM deal synced later with the same name on the same account takes over the open manual deal, so it is counted once.
+
+---
+
 ## Commercial register (North Data)
 
 German company facts (legal form, register, address, status, management, shareholders, register events, publications) come from the organization's **North Data** connector (type `northdata`; the project's own, else the organization's). People paste the API key in the UI; agents never handle it. Responses are cached per organization (default 7 days), so repeated lookups make no paid call. Load the `commercial-register` agent skill for the workflow; details in `docs/development/connectors.northdata.md`.
@@ -160,7 +171,7 @@ Organization and workspace administration (organizations, members, agent MCP key
 
 **get_project(project_key)** → `{ id, name, key, title, summary, description, project_type, project_type_id, workspace_id, workspace_name, organization_id, organization_name }` — the workspace and organization the project belongs to
 
-**update_project(project_key, title?, name?, summary?, description?)**
+**update_project(project_key, title?, name?, summary?, description?, merge_gate_agents?, standing_dispatch_ok?)**
 
 **get_cx_maturity(project_key, disabled_rules?)**
 Returns CX maturity assessment: `{ overall_score, dimensions, top_hints }`. Use `disabled_rules` to skip specific rule IDs (e.g., `["CXF005"]`).
@@ -190,15 +201,18 @@ Set the triage status (`open`, `dismissed`, `archived`) of up to 200 feedback it
 **decide_insight_suggestion(project_key, statement_id, decision, insight_id?)**
 Accept or dismiss the insight suggestion of one feedback statement (`decision`: `accept` or `dismiss`). Needs `mcp:write`. Accepting `link` links the statement to the suggested insight; accepting `new` creates the drafted insight (owned by the caller) and links it; `insight_id` with `accept` links another insight of the project instead (recorded as `edited`). Nothing is linked before this call. Returns: `{ statement_id, feedback_id, decision, decided_at, insight: { id, slug, title } | null }`.
 
-**query_analytics_events(project_key, event_type?, event_name?, page_url_contains?, route?, start_date?, end_date?, exclude_user_ids?, exclude_ips?, source_slug?, touchpoint_slug?, group_by?, limit?, offset?, customer_slug?, account_slug?)**
-`customer_slug` / `account_slug` keep only the events of that customer or of that account's members (events whose `user_id` is a customer's `anonymous_id` or email).
-Query analytics events with optional aggregation. `page_url_contains` matches a substring of the page URL; `route` matches the Django view name in `data.route` exactly, the value `get_analytics_signals(kind="route")` lists (an unknown route returns no events). `group_by`: "day", "page", "country". `touchpoint_slug` returns the touchpoint's events: for an analytics-slice touchpoint, the app stream behind its wrapper source (also one in the workspace core project) narrowed to its match rules, echoed as `touchpoint_match`.
+**query_analytics_events(project_key, event_type?, event_name?, page_url_contains?, route?, start_date?, end_date?, exclude_user_ids?, exclude_ips?, source_slug?, touchpoint_slug?, group_by?, limit?, offset?, customer_slug?, account_slug?, include_internal=false)**
+`customer_slug` / `account_slug` keep only the events of that customer or of that account's members (events whose `user_id` is a customer's `anonymous_id` or email). Events of internal users (members of a `kind=internal` account: team and testers) are left out unless `include_internal=true`; every response has `internal_excluded` (`users`, `events`). Raw events and `group_by="user"` rows carry `audience` (`internal`, `customer`, `other`, `unknown`), `customer_slug`, `account_slug`; no IP address. To classify an unknown user, create a customer with that `anonymous_id` and add them to the right account's `members`.
+Query analytics events with optional aggregation. `page_url_contains` matches a substring of the page URL; `route` matches the Django view name in `data.route` exactly, the value `get_analytics_signals(kind="route")` lists (an unknown route returns no events). `group_by`: "day" (events and distinct `users`), "page", "country", "user". `touchpoint_slug` returns the touchpoint's events: for an analytics-slice touchpoint, the app stream behind its wrapper source (also one in the workspace core project) narrowed to its match rules, echoed as `touchpoint_match`.
 
-**get_product_adoption(project_key, days=30, account_slug?)**
-How the project's own product is adopted by its users, from the project's own analytics (in STE: Stella; in a customer project: that customer's app). `days` 1-90. Returns `tracked` (false when the project has no analytics stream), `users` (`active`, `active_7d`, `active_30d`, `new`, `by_day`, `by_week` for 8 weeks), `features` (the project's analytics-slice touchpoints: `users`, `adoption_rate`, `events`, `first_seen`, `last_seen`, `new` when defined in the last 60 days; `breadth` = used / defined, `truncated` past 50k events) and `events` (`top_event_types`, `top_pages`). `account_slug` narrows to one customer account's members. Counts only, no user ids. Same data as the "Product Adoption" dashboard template.
+**get_product_adoption(project_key, days=30, account_slug?, include_internal=false)**
+How the project's own product is adopted by its users, from the project's own analytics (in STE: Stella; in a customer project: that customer's app). `days` 1-90. Returns `tracked` (false when the project has no analytics stream), `users` (`active`, `active_7d`, `active_30d`, `new`, `by_day`, `by_week` for 8 weeks), `features` (the project's analytics-slice touchpoints: `users`, `adoption_rate`, `events`, `first_seen`, `last_seen`, `new` when defined in the last 60 days; `breadth` = used / defined, `truncated` past 50k events) and `events` (`top_event_types`, `top_pages`). `account_slug` narrows to one account's members. Internal users are left out unless `include_internal=true`; `audience` gives `internal_excluded_users` and `active_by_audience`. Counts only, no user ids. Same data as the "Product Adoption" dashboard template.
 
 **check_touchpoint_match(project_key, touchpoint_slug, page_url?, route?, event?, user_id?, since?, limit=20)**
 Verify an analytics-slice touchpoint against a test visit from raw events, without waiting for the next connector poll. With only `page_url`/`route`/`event`: would such a visit match (`matches`, `signals`, `matched_rules`; `mode: "hypothetical"`, no real event read). With `since` or `user_id` as well: a real scan of that visit's events only (`visit_filter`, `visit_events`) plus the hypothetical answer under `hypothetical`. Otherwise: the stream's events since `since` (default start of today, max 7 days), optionally of one `user_id`, with `matched_total`, `distinct_users`, `matched_events` and `unmatched_routes_seen`. `processed_until`/`pending_events` say how far signals and metrics lag. Loop after `create_touchpoint`/`update_touchpoint(match=...)`: visit the page as a normal customer, then check (`update_touchpoint` also returns a `match_check` of today's events).
+
+**update_coverage_exclusions(project_key, source_slug?, add?, remove?)**
+Exclude signals that are no customer pages (machine traffic) from coverage in `get_analytics_signals` and `get_journey_coverage`; touchpoint metrics are unaffected. Each item is one match rule (`route`, `route_prefix`, `path`, `path_prefix` or `event`); `add` items also need a `reason`, e.g. `{"route_prefix": "claude_plugin:", "reason": "Plugin downloads"}`. Needs write access to the analytics source's own project. Returns `added`, `removed`, `not_found` and the source's `exclusions`; `get_analytics_signals` marks matching signals `excluded` and gives page figures with exclusions plus `without_exclusions`.
 
 **Tracker in htmx/SPA apps** (`setup_app_analytics` returns the snippet). The tracker counts history navigation itself (`pushState`/`replaceState`/`popstate`, htmx history; one pageview per path or route change). An htmx fragment without a URL change (e.g. a navbar search) needs only an attribute, no custom JS: `<div data-analytics-view="search:results" data-analytics-view-url="/search/" data-analytics-view-repeat>` sends a pageview with `data.route="search:results"`, `data.view=true` and, because it declares one, the path `/search/` (as URL and `data.path`; a same-origin path without query). A fragment view without `data-analytics-view-url` counts under its route only, never under the host page's path. Views are debounced while typing and count once per route+key per page; `data-analytics-view-repeat` counts each htmx response instead. Never derive `data-analytics-key` from user input. Polling swaps and `data-analytics-ignore` are skipped. A `Stella-Route` response header on htmx requests (set from `request.resolver_match.view_name`) gives navigations and empty `data-analytics-view` attributes their route. Opt-outs: `init({trackNavigation:false})`, `init({trackViews:false})`. Details: `docs/development/analytics.md` "htmx and SPA apps".
 

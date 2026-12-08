@@ -9,7 +9,7 @@ Returns all goals with: id, slug (the same value as id, e.g. `STE-87`), object_i
 `metrics` (on the goal and on each key result) lists the assigned Stella metrics as `{slug, name, unit, current_value, latest_measured_at, value_count}`; read the full history with `get_metrics(include_history=True)`.
 `object_id`, `app_label` and `model` are the comment target: `create_comment(app_label="goals", model="goal", object_id=...)`, or pass the goal's `slug` instead of `object_id`. `create_goal` and `update_goal` return the same identity fields (`id`, `slug`, `object_id`, `app_label`, `model`, `url`).
 Each goal also returns `experiment` (its metric block, or `null`) and `experiment_registration` (`{complete, missing}`, or `null`).
-Each key result returns `has_recorded_value` (an assigned metric has a value; a recorded 0 counts) and `baseline_status`: `recorded`, `deferred` (marked "no baseline yet", with `baseline_deferred_reason`) or `missing`. `key_results_without_value` counts the goal's deferred and missing key results.
+Each key result returns `has_recorded_value` (an assigned metric has a value; a recorded 0 counts) and `baseline_status`: `recorded`, `deferred` (awaiting its data source: marked "no baseline yet", with `baseline_deferred_reason` and `baseline_deferred_at`) or `missing`. `key_results_without_value` counts the goal's missing key results (neglected); `key_results_awaiting_source` counts its deferred ones, which are not neglected. Report a deferred key result as awaiting source, never as stale, and never record 0 for it.
 
 **create_goal()**
 | Parameter | Required | Type | Description |
@@ -45,6 +45,7 @@ Every invalid value is refused with the field and its valid values (goal types, 
 - `kill` is continuous: the verdict is `killed` as soon as the metric is at or past it. For a mid-course rule such as "kill if EUDR parity is below 50 % by 15 Mar", use a dated kill checkpoint instead of `kill: -1`:
   `"kill_checkpoints": [{"by": "2027-03-15", "must_reach": 50, "note": "EUDR parity"}]`. It kills only after the end of `by` when the metric has not reached `must_reach` (for `decrease`: is still above it). A checkpoint can check another metric of the project than the primary one: add its `metric_slug` (and `direction`, default the primary's), e.g. `{"by": "2026-12-18", "must_reach": 1, "metric_slug": "DC3-200", "note": "written pilot commitment"}`. Add `"kill_trajectory": "linear"` to also kill when the metric falls behind the line from the baseline through the checkpoints. The weekly review shows the next checkpoint.
 - Guardrail tolerances: `tolerance_value`, `ceiling`, `floor`, `failure_count_ceiling` or `bound`. Targets, kills and `bound` may be text such as "at most 979 ms" or "under 0.2%" (or `{"comparator": "at_most", "value": 979, "unit": "ms"}`); unreadable text is listed in `missing`.
+- A guardrail nobody measures yet stays in the block with `"awaiting_source": "<why, who feeds it>"`, never in `notes`. `create_goal` / `update_goal` return `warnings` for a non-optional guardrail without a data source (no metric, or a metric that never had a value) and not marked; `get_goals` counts `guardrails_without_source` and `guardrails_awaiting_source`.
 - A block with parts missing is saved as a draft. The response's `experiment_registration` lists `missing`; it is `complete` with primary metric, direction, baseline, target, kill (or a kill checkpoint) and one guardrail with a tolerance. `window` is optional for goals.
 - The description stays free text next to the block.
 - `computed` is Stella's advisory verdict (below). Stella writes it; a value you send is ignored and listed in `experiment_registration.ignored_keys`, so you can send back the block `get_goals` returned.
@@ -54,7 +55,7 @@ Every invalid value is refused with the field and its valid values (goal types, 
 When `primary.metric_slug` (and the guardrails' `metric_slug`) bind project metrics, Stella computes a verdict from their latest `record_metric_value` values after each new value and at least daily, and stores it as `experiment.computed` on goals and on tasks. Verdicts: `verified` (target met, guardrails hold, window long enough), `killed` (at or past kill, or a guardrail broken), `continue`, `needs_decision` (unbound, incomplete, data older than 48 h, or decision date passed). `maps_to` names the matching `experiment_set_outcome` verdict. It is advisory: it never sets an outcome, closes or reverts anything.
 
 - `get_experiment_verdict(project_key, subject)`: one goal or task slug, computed now: `verdict`, `maps_to`, `reasons`, `primary` (baseline, current, target, kill, `delta_vs_target`), `guardrails` (`holds`), `data_as_of`, `decision_date`, `days_left`, `change_vs_last_week`.
-- `experiment_bind_metric(project_key, slug, primary_metric_slug?, guardrail_metric_slugs?, diagnostic_metric_slugs?)`: bind metrics to a goal's or task's block without resending it. Guardrails / diagnostics as `{"<index, id, label or metric name>": "<metric slug>"}`. Binds only an empty `metric_slug` (a rebind is refused); leaves baseline, target, kill, hypothesis and amendments as stored and records no amendment; returns `bound`, `primary_bound` and the recomputed `computed`.
+- `experiment_bind_metric(project_key, slug, primary_metric_slug?, guardrail_metric_slugs?, diagnostic_metric_slugs?, guardrail_awaiting_source?)`: bind metrics to a goal's or task's block without resending it. `guardrail_awaiting_source` (`{"<address>": "<why no data yet>"}`, `null` clears) marks a guardrail nobody measures yet instead of parking it in `notes`. Guardrails / diagnostics as `{"<index, id, label or metric name>": "<metric slug>"}`. Binds only an empty `metric_slug` (a rebind is refused); leaves baseline, target, kill, hypothesis and amendments as stored and records no amendment; returns `bound`, `primary_bound` and the recomputed `computed`.
 - `get_weekly_review(project_key, week?)`: every active goal and experiment task as such rows, "needs decision" first, plus `coverage` (share with a complete, bound block and a fresh verdict), `active_count`, `unbound_count`, `no_block_count`. `week="YYYY-Www"` returns a past week's snapshot. `compact=true` writes each row as one line (`columns`: `slug | verdict | bound | phase | decision_date | data_as_of | reasons | title`) with the reasons keyed once under `reasons`: use it to list every active row without the result being cut. Filters `verdict` (or `no_block`), `bound=false` (the unbound rows) and `kind` (`goal`/`task`) leave the counts as they are; rows are paged with the list envelope (`items_key="rows"`, follow `next_offset`). The same review is the page `/experiments/review/`.
 
 **update_goal(slug, ...)**
@@ -62,8 +63,8 @@ All create_goal params + `status`, `progress`, `add_*_slugs`, `remove_*_slugs`. 
 
 **Key result baselines.** Give every key result its first value when you create it: `baseline` (a number; **0 is a valid baseline**) is recorded as a measurement on the key result's metric at `baseline_measured_at` (ISO with a timezone; default now; a value already stored at that time is refused). **When the metric already exists, pass its `metric_slug`**: it becomes the key result's metric and no new one is created; without `baseline` no value is written. Only a key result with no metric and no `metric_slug` gets a new `custom` metric, named after its `metric` text (else its title). When the data does not exist yet, pass `no_baseline_reason` instead: no value is written and the key result stays flagged as unmeasured. Never invent a value. A key result with neither is still created; the result then lists it in `baseline_prompt` (`{message, key_results: [{key_result_id, title}]}`). Both return `key_results: [{id, title, metric_slugs}]`. `update_goal(key_results=...)` takes the full list: an item with `id` updates that key result in place (metrics, history and deferral stay; no need to re-send `metric_slug`), an item without `id` creates one, a key result left out is deleted (its metric stays). A new `baseline` on a key result that has a value is refused (same value at the same `baseline_measured_at` is skipped): use `record_metric_value`.
 
-**set_key_result_baseline(key_result_id, value=None, measured_at=None, source=None, notes=None, no_baseline_reason=None)**
-Records an existing key result's first value, or marks it "no baseline yet". Pass exactly one of `value` / `no_baseline_reason`. Returns the key result as `get_goals` lists it. Later measurements go to its metric with `record_metric_value`.
+**set_key_result_baseline(key_result_id, value=None, measured_at=None, source=None, notes=None, no_baseline_reason=None, clear_no_baseline=False)**
+Records an existing key result's first value, marks it "no baseline yet" (awaiting its data source: not counted as neglected, and left out of the health score's `measured` check for 90 days), or clears that mark when the source has arrived but nothing is measured yet (`clear_no_baseline=True`; the key result counts as missing again). Pass exactly one of `value` / `no_baseline_reason` / `clear_no_baseline`. Returns the key result as `get_goals` lists it. Later measurements go to its metric with `record_metric_value`.
 
 **delete_goal(slug, force=False)**
 Set `force=True` to delete children/key_results.
@@ -86,8 +87,11 @@ Metrics hold values over time, e.g. an experiment's metric, its baseline and eve
 | owner_email | No | str | A project member; default is the calling account |
 | goal_slug | No | str | Assign the metric to a goal (shows up in `get_goals`) |
 | key_result_id | No | int | Assign to a key result (id from `get_goals`) |
+| builtin | No | str | `ready_coding_tasks`: Stella records the daily minimum of the project's ready coding tasks itself (sampled hourly, one value per day, first value at once). One per project; leave `metric_type` out. For a floor ("at least 10 at all times") mark the key result `additional_properties.floor=true` |
 
-Returns id (slug), name, title, url (absolute link to the metric's page), unit, metric_type, target_value, owner, goal_slugs, key_result_ids.
+Returns id (slug), name, title, url (absolute link to the metric's page), unit, metric_type, target_value, owner, goal_slugs, key_result_ids (plus builtin and current_value for a built-in metric).
+
+A key result follows the latest value of its only (or primary) metric: `record_metric_value` updates its `current_value` and `progress`.
 
 **record_metric_value()**
 | Parameter | Required | Type | Description |
@@ -135,10 +139,16 @@ Correct or delete one wrong manual measurement without deleting the metric (STE-
 
 ---
 
+## Paging the idea lists
+
+`get_insights`, `get_opportunities` and `get_solutions` page when you pass `offset` (`0` for the first page): the result is then the list envelope `{total, limit, offset, next_offset, truncated, items_key, <items_key>: [...]}` with `items_key` `insights`, `opportunities` or `solutions`, oldest first. `limit` is the page size (default 50, at most 200), and a page is also cut to the response budget (`truncated: true` plus a `note`). Follow `next_offset` until it is `null`: no record is skipped or repeated. Without `offset` they still return the bare list of every record, which a large project (or `include_custom_fields=true`) can make too big to read: page instead, e.g. to read back a whole import.
+
+---
+
 ## Insights
 
-**get_insights(source_slug=None, account_slug=None, include_custom_fields=False)**
-Returns all insights with: id, title, summary, type, status, mandatory, account, opportunity_slugs, solution_slugs, source_slugs, task_slugs, tag_names (plus the idea keys below). `account` (`slug`, `name`, `url` or null) is derived from the insight's sources: the one customer account they are linked to (sources without an account are ignored; different accounts give null). `account_slug` (`A-…`) keeps the insights with that account. `create_insight` / `update_insight` return `account` too.
+**get_insights(source_slug=None, account_slug=None, include_custom_fields=False, external_ref=None, limit=None, offset=None)**
+Returns all insights (see "Paging the idea lists") with: id, title, summary, type, status, mandatory, account, opportunity_slugs, solution_slugs, source_slugs, task_slugs, tag_names (plus the idea keys below). `account` (`slug`, `name`, `url` or null) is derived from the insight's sources: the one customer account they are linked to (sources without an account are ignored; different accounts give null). `account_slug` (`A-…`) keeps the insights with that account. `create_insight` / `update_insight` return `account` too.
 
 **create_insight()**
 | Parameter | Required | Type | Description |
@@ -153,6 +163,7 @@ Returns all insights with: id, title, summary, type, status, mandatory, account,
 | touchpoint_slugs | No | list[str] | Link to touchpoints |
 | source_slugs | No | list[str] | Link to sources |
 | tag_names | No | list[str] | Create/link tags |
+| experiment, external_ref | No | dict, str | Draft measure-first block, import reference (as on opportunities) |
 
 **update_insight(slug, ...)**
 All create params + `status`, `weight`, `emoji`, `add_*_slugs`, `remove_*_slugs`, `related_insight_slugs`
@@ -163,8 +174,11 @@ All create params + `status`, `weight`, `emoji`, `add_*_slugs`, `remove_*_slugs`
 
 ## Opportunities
 
-**get_opportunities(external_ref=None, include_custom_fields=False)**
-Returns all opportunities with: id, title, summary, type, status, window_start, window_end, insight_slugs, source_slugs, task_slugs, tag_names (plus the idea keys below).
+**get_opportunities(external_ref=None, include_custom_fields=False, status_type=None, include_delivery=False, delivery=None, limit=None, offset=None)**
+Returns all opportunities (see "Paging the idea lists") with: id, title, summary, type, status, the ratings value_customer_score, value_business_score and effort (read them back before `update_opportunity` overwrites one), window_start, window_end, insight_slugs, source_slugs, solution_slugs, task_slugs, tag_names (plus the idea keys below). `include_delivery=true` adds `delivery`, the verdict of the detail page (STE-2873): `verdict` (`delivered`, `partly`, `in_delivery`, `not_started`, `no_evidence`), `reason`, `solutions` `[{slug, status}]` and `tasks` `[{slug, status, state, online}]`. `delivery="delivered"` keeps only that verdict: one call lists every open opportunity that looks done, with its evidence.
+
+**get_opportunity(slug)**
+Full details of one opportunity: description, scores, effort, custom_fields, comment_count, interaction/touchpoint/insight/source/related-opportunity slugs, `solution_slugs`, `task_slugs` (tasks linked to the opportunity itself) and `solution_task_slugs` (tasks linked, primary or additional, to any of its solutions, e.g. their implementation tasks).
 
 **create_opportunity()**
 | Parameter | Required | Type | Description |
@@ -208,8 +222,8 @@ One call sets everything: an unknown status, insight, source or task slug refuse
 
 ## Solutions
 
-**get_solutions(external_ref=None, include_custom_fields=False)**
-Returns all solutions with: id, title, summary, type, status, opportunity_slugs, acceptance_criteria, source_slugs, insight_slugs, task_slugs, tag_names (plus the idea keys below).
+**get_solutions(external_ref=None, include_custom_fields=False, opportunity_slug=None, limit=None, offset=None)**
+Returns all solutions (see "Paging the idea lists") with: id, title, summary, type, status, opportunity_slugs, acceptance_criteria, source_slugs, insight_slugs, task_slugs, tag_names (plus the idea keys below). `opportunity_slug` returns only the solutions of that opportunity (an unknown slug is refused), e.g. for a duplicate check.
 
 **get_solution(slug)**
 Full details, including interaction/touchpoint/opportunity/insight/source/related-solution slugs, tag_names and task_slugs.
@@ -263,7 +277,11 @@ A task has one **primary** link (its own `content_type` / `object_id`) and may h
 
 ### Draft experiment on an idea (STE-2059)
 
-`create_`/`update_opportunity` and `create_`/`update_solution` take `experiment` (the shape of a task's `results.experiment`: primary metric/baseline/target/kill, guardrails with a tolerance, `window.length_days`) and `external_ref`. Both live in `custom_fields` (other keys are kept). An incomplete block is stored as a draft; responses and reads carry `experiment_registration` (`complete`, `missing`) when a block exists and `external_ref` when set; `include_custom_fields=true` adds `custom_fields`. Re-import: `get_solutions(external_ref="scratchpad:17")` finds the record; creating a second record with the same ref is refused. `create_task(task_activity_name="experiment", content_type="solution", content_slug=..., dispatch=false)` without `experiment` registers the solution's (complete) draft block.
+`create_`/`update_opportunity`, `create_`/`update_solution` and `create_`/`update_insight` take `experiment` (the shape of a task's `results.experiment`: primary metric/baseline/target/kill, guardrails with a tolerance, `window.length_days`) and `external_ref`. Both live in `custom_fields` (other keys are kept). An incomplete block is stored as a draft; responses and reads carry `experiment_registration` (`complete`, `missing`) when a block exists and `external_ref` when set; `include_custom_fields=true` adds `custom_fields`. Re-import: `get_solutions(external_ref="scratchpad:17")` (or `get_opportunities` / `get_insights`) finds the record; creating a second record with the same ref is refused. `create_task(task_activity_name="experiment", content_type="solution", content_slug=..., dispatch=false)` without `experiment` registers the solution's (complete) draft block.
+
+**check_experiment_block(experiment=None, experiments=None)** (read scope, writes nothing; STE-2275) returns the verdict a write would store: `{complete, missing, block}` for one block, or `total`, `complete` (count) and `items` (`{index, complete, missing, block}` or `{index, error}`) for up to 200. Same normalization and validator as the write path.
+
+**Dry run of an import:** one `check_experiment_block(experiments=[...])` call gives every record's verdict; `get_insights` / `get_opportunities` / `get_solutions(external_ref=...)` says whether each record exists (re-run: update it) or would be created. Nothing is written. Records whose parent the same import creates still get their verdict: the check needs no parent.
 
 **delete_solution(slug)**
 

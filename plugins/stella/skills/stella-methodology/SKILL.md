@@ -84,7 +84,7 @@ Full procedure and checklist: `references/idea_flow.md`.
 - a **baseline**: value, date and source;
 - a **success / target** value;
 - a **kill** threshold, set before work starts;
-- **guardrails**: each with a baseline and a tolerance;
+- **guardrails**: each with a baseline and a tolerance; one nobody measures yet stays in the block, marked `awaiting_source` with the reason, never parked in `notes`;
 - an owner, a due date and a window.
 
 If a field is unknown, the first task is to measure it.

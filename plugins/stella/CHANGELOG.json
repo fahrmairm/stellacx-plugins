@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "0.6.3",
+      "date": "2026-12-07",
+      "changes": [
+        "The Stella skill covers internal accounts (team and testers): analytics queries and product adoption leave them out by default and say who each user is (include_internal, group_by=\"user\")."
+      ]
+    },
+    {
+      "version": "0.6.2",
+      "date": "2026-12-07",
+      "changes": [
+        "The Stella skill covers sales deals recorded by hand and the deal pipeline (create_deal, update_deal, get_deals)."
+      ]
+    },
+    {
       "version": "0.6.1",
       "date": "2026-12-06",
       "changes": [

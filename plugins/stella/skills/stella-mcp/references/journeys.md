@@ -83,12 +83,48 @@ All create params + `status`, `add_*_slugs`, `remove_*_slugs`, plus:
   touchpoint screenshot). `request_upload_url(max_files=N)`, POST the images, then one call per step with
   `{token}:{index}` or `{token}:{filename}`. Image of at most 5 MB; each id works once.
 - `clear_storyboard_image=true`: remove it (not with an upload id).
+- `verified=true` (a journey), `verified_note?`: stamp it as verified by you, after the call's other changes.
+  Only at level `measured`; the note is required when its observed flow does not follow the model.
+  `verified=false` removes the stamp. The status (Draft/Published) never changes. The result adds
+  `verified_at`, `verified_by`, `verified_note`.
 The result (and each `get_interactions` item) has `pk`, `url` (journey board link, `?focus=<pk>` for a step)
 and `storyboard_image` (URL or null); `id` stays the slug. The result also has `touchpoint_slugs` and
 `touchpoints` (as in `get_interactions`): the stored list after the update, empty if none, so no re-read.
 
 **delete_interaction(slug, force=False)**
 Set `force=True` to delete children.
+
+**get_journey_coverage(journey_slug?, days=30)** — how complete journeys are, and what is missing
+Computed on read. Each journey has a `level`: `empty` (no steps) < `draft` < `modelled` (every step
+has a **primary** touchpoint, the journey has a persona and a stage) < `measured` (modelled, and every
+step has a touchpoint with data in the window: an analytics slice whose rules match signals, or a
+touchpoint whose own source has metric values) < `verified` (measured, with a person's stamp that is not
+stale). `verification` is null or `{verified_at, verified_by, note, stale, stale_reason}`; the stamp goes
+stale (`steps_changed`, `order_changed`, `touchpoints_changed`, `expired` after 90 days, `not_measured`,
+`flow_diverged`) and the level falls back to `measured` or below. `steps` give per step `has_primary_touchpoint`,
+`measured`, `has_screenshot`, `touchpoints` (`role`, `has_data`) and `missing`. Variants with role
+proposed, experiment or legacy carry `counts_in_totals: false`.
+
+With `journey_slug`: `{project_key, days, journey, observed_flow}`. `observed_flow` compares the step
+order with what sessions did, from the raw events of the stream the steps' analytics slices measure:
+per step `sessions` (flags `no_sessions`, `not_observable` for a step without an analytics slice),
+per modelled transition `sessions` and `share` (flag `not_made`), the top 3 `unmodelled_transitions`
+(to a step out of order or a touchpoint outside the journey) and `follows_model`. At most 20,000
+newest events (`truncated`), cached per day, counts only. Without it, the whole project:
+- `totals`: journeys per level, `excluded_variants`, steps, measured steps, orphan touchpoints
+- `journeys`: every journey you can read
+- `orphan_touchpoints`: touchpoints of the project no interaction of any project links (attach to a step)
+- `traffic`: pages with pageviews, per analytics source, classed `covered` (a touchpoint on a step of a
+  counted journey of this project matches it), `touchpoint_only` or `unmatched`;
+  `page_view_coverage` is the share of pageviews on covered pages; pages a coverage exclusion
+  matches (machine traffic) are in no class or total and listed per source under `excluded_page_list`
+- `stage_persona_grid`: per stage the journeys per persona (`persona_slug: null` = no persona),
+  `stages_without_journey`, `journeys_without_stage`: candidates for missing journeys
+
+```
+get_journey_coverage(project_key="STE")                          # project view
+get_journey_coverage(project_key="STE", journey_slug="STE-123")  # one journey
+```
 
 ---
 

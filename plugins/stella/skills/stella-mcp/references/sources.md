@@ -4,8 +4,8 @@ Tool reference for ingested data and the evidence chain. Part of the `stella-mcp
 
 ## Sources
 
-**get_sources(category?, media_type?, content_id?, account_slug?, participant_slug?, search?)**
-Returns sources with: id, title, summary, media_type, category, parent_slug, tag_names, connector_type, `account` (`slug`, `name`, `url` or null) and `participants` (`slug`, `name`, `email`, `url`). `account_slug` (`A-…`) / `participant_slug` (`C-…`) filter to one account's sources or the sources a person took part in. `search` keeps sources whose title, summary or description contains the text (case-insensitive), e.g. `search="Leica"` for a meeting; read the description with `get_source`.
+**get_sources(category?, media_type?, content_id?, account_slug?, participant_slug?, search?, occurred_after?, occurred_before?, order_by?)**
+Returns sources with: id, title, summary, media_type, category, parent_slug, tag_names, connector_type, `account` (`slug`, `name`, `url` or null) and `participants` (`slug`, `name`, `email`, `url`). `account_slug` (`A-…`) / `participant_slug` (`C-…`) filter to one account's sources or the sources a person took part in. `search` keeps sources whose title, summary or description contains the text (case-insensitive), e.g. `search="Leica"` for a meeting; read the description with `get_source`. Each source also carries `occurred_at` (when the content happened, `null` if unknown), `created_at` (the upload) and `meeting` (`logged`, `activity_ids`). `occurred_after` / `occurred_before` (ISO date or datetime, inclusive) filter by `occurred_at`; `order_by` is `occurred_at`, `-occurred_at`, `created_at` or `-created_at` (undated last), e.g. the latest meeting: `get_sources(account_slug="A-5", order_by="-occurred_at")`.
 
 **create_source()**
 | Parameter | Required | Type | Description |
@@ -28,10 +28,13 @@ Returns sources with: id, title, summary, media_type, category, parent_slug, tag
 
 **Account and participants** (also on `create_source_from_upload`, `create_source_from_url`, `create_source_from_content`): a person is a customer (`C-…`), a company an account (`A-…`). Participants must already be members of the account; a non-member is refused by name, never added (add them with `update_account` first). Without `account_slug` the participants' one shared account is used; if they belong to different accounts or none, pass `account_slug`. Results carry `account` and `participants`.
 
+**Meeting notes are the meeting** (STE-2189, `create_source`, `create_source_from_upload`, `update_source`): pass `occurred_at` (the meeting day `YYYY-MM-DD`, stored at 12:00 UTC, or an ISO datetime; `created_at` stays the upload time) and `log_as_meeting=true`. Each participant then gets one held customer activity at that date, linked to the source (`channel="meeting"`), so the account's `last_touch` and timeline show the meeting (one timeline entry with all participants and the source). It needs the date and at least one participant. Later changes of the date, title or participants follow by themselves; `update_source(log_as_meeting=false)` takes it back. Do not also `log_customer_activity` the same meeting; to attach notes to a meeting already logged (planned, or from a CRM), pass `source_slug` there and then `log_as_meeting=true` reuses it (a planned one becomes held). A date alone (contracts, competitor pages) is just the content date and never a touch.
+
 ```python
 create_source_from_upload(project_key="DPP", upload_id=upload_id, title="Demo session 3 (anonymised)",
-                          account_slug="A-4", participant_slugs=["C-12", "C-15"])
-get_sources(project_key="DPP", account_slug="A-4")
+                          account_slug="A-4", participant_slugs=["C-12", "C-15"],
+                          occurred_at="2026-11-17", log_as_meeting=True)
+get_sources(project_key="DPP", account_slug="A-4", order_by="-occurred_at")
 ```
 
 **update_source(slug, ...)**
@@ -326,7 +329,7 @@ All create params. Partial updates supported.
 **delete_customer(project_key, slug)**
 
 **get_customer_activities(project_key, customer_slug, trace_id?, limit?)**
-Returns activity entries with: id, occurred_at, direction, channel, summary, content, trace_id, interaction_slug, touchpoint_slug
+Returns activity entries with: id, occurred_at, direction, channel, summary, content, trace_id, interaction_slug, touchpoint_slug, planned, source_slug (its notes)
 
 **log_customer_activity()**
 | Parameter | Required | Type | Description |
@@ -341,6 +344,12 @@ Returns activity entries with: id, occurred_at, direction, channel, summary, con
 | interaction_slug | No | str | Interaction to link |
 | touchpoint_slug | No | str | Touchpoint to link |
 | trace_id | No | str | UUID trace ID |
+| planned | No | bool | `true` for a meeting not held yet: not a touch (`last_touch`, counts, timeline), listed as `next_meeting` / `upcoming` on the account |
+| source_slug | No | str | The activity's notes or transcript (a source of the project). For meeting notes prefer `update_source(occurred_at=..., log_as_meeting=true)`, which logs every participant |
+
+**update_customer_activity(project_key, activity_id, planned?, occurred_at?, summary?, source_slug?)**
+Mark a planned meeting held (`planned=false`, `occurred_at=<held date>`), reschedule it (`occurred_at`) or fix its summary. `source_slug` links its notes (`""` unlinks).
+A held activity counts as a touch from its `occurred_at`; an activity dated in the future never does.
 
 
 ### Customer accounts
@@ -353,7 +362,8 @@ to at most one account. Log manual touches with `log_customer_activity` on a mem
 
 **get_accounts(project_key, account_slug?, stage?, days=30, timeline_limit=20)**
 Returns `{total, accounts}`; each account: slug, name, external_id, stage, owner, start_date, next_review_date,
-last_touch, members (slug, name, role, last_seen, events, feedback, activities), success_plan (goals with
+last_touch (held activities only), next_meeting and upcoming (planned or future-dated activities, soonest first:
+id, at, customer, summary, channel, planned), members (slug, name, role, last_seen, events, feedback, activities), success_plan (goals with
 verified_outcome and baseline; milestones with kind, title, status, due_date, achieved_on; milestones_achieved),
 usage (events, sessions, active_days, active_customers, active_customers_7d, last_seen, top_event_types,
 top_pages), feedback_count, activity_count and a newest-first timeline (`activity`, `feedback`, `usage` per

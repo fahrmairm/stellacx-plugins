@@ -38,6 +38,8 @@ Stella enforces the cap on implementation tasks (STE-2780): a window longer than
 
 **Weekly report a/b/c/d** (the RSI North Star funnel): (a) signal = the task is linked to the feedback, insight or solution it comes from (create one if missing); (b) pre-registered = the task's done-check registered before work, or the experiment task's full registration; (c) verified = the done-check passed after Online, and the verdict on the experiment task; (d) approve-only, unchanged. A task without a hypothesis still passes a+b+c with its done-check.
 
+**Never park a guardrail in `notes`.** A guardrail nobody measures yet stays in the block: bind a metric (`experiment_bind_metric`), record a first value (`record_metric_value`), or mark it `"awaiting_source": "<why, who feeds it>"` (in the block or via `experiment_bind_metric(guardrail_awaiting_source=...)`). For 90 days the computed verdict treats a marked guardrail like an optional one; after that it counts again. A one-off measurement is a `quickfix` task (`dispatch=false`) whose run records the value and ends with `agent_report_no_change`. While the computed verdict is on, the task and goal tools warn about a non-optional, unmarked guardrail without a data source, and `get_goals` counts them (`guardrails_without_source`, `guardrails_awaiting_source`).
+
 **Timing guardrails need a pre-change measurement.** A guardrail on response time or duration counts only if its baseline was measured and recorded (value, method, `measured_at`) **before** the change. Without one, register a **code-review guardrail** (for example "no new query per call beyond one COUNT", checked in review).
 
 ### Moving a running window to an experiment task
