@@ -183,7 +183,9 @@ pinned as a tab. Any project member may do it.
 
 **list_dashboard_templates(project_key)**
 Templates this project can start from: `name` (pass to `create_dashboard`), `title`, `bindings`
-(`key`, `label`, `type`, `required`) and `existing_dashboard_id` when the project already has one from it.
+(`key`, `label`, `type`, `required`), `existing_dashboard_id` when the project already has one from it, and
+`sections` (`title`, `description`, `dashlets` with `type`, `name`, `title?`, `metric_key?`): what a dashboard
+from it shows, without creating one. Metric cards stay empty while the bound source has no data.
 
 **create_dashboard(project_key, template, title?, pin_as_tab?, bindings?)**
 Idempotent per project and template: when the project already has a dashboard from this template (made over

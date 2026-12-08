@@ -81,7 +81,8 @@ Defaults when omitted:
 All create params + `status`, `add_*_slugs`, `remove_*_slugs`, plus:
 - `storyboard_image_upload_id`: the step's storyboard image (Storyboard row of the journey board, not a
   touchpoint screenshot). `request_upload_url(max_files=N)`, POST the images, then one call per step with
-  `{token}:{index}` or `{token}:{filename}`. Image of at most 5 MB; each id works once.
+  `{token}:{index}` or `{token}:{filename}`. Image of at most 5 MB; each id works once. The board and its PDF
+  crop it to fill the cell (`object-cover`, square in the PDF): use square (1:1) images.
 - `clear_storyboard_image=true`: remove it (not with an upload id).
 - `verified=true` (a journey), `verified_note?`: stamp it as verified by you, after the call's other changes.
   Only at level `measured`; the note is required when its observed flow does not follow the model.

@@ -108,7 +108,7 @@ that is a person's relationship (someone at a rival). People join an account as 
 
 - `get_agent_profiles` *(read)*, `agent_heartbeat` / `update_agent_profile` *(write)* - Agent lifecycle
 - `get_agent_runs` *(read)*, `cancel_agent_run` / `complete_run` / `schedule_agent_next_run` *(write)* - Run management
-- `get_automations` / `get_automation` *(read)*, `create_automation` / `update_automation` *(write)* - Recurring work on a schedule (cron or daily/weekly + timezone); occurrences show in `agent_heartbeat` (`due_occurrences`)
+- `get_automations` / `get_automation` *(read)*, `create_automation` / `update_automation` / `run_automation` *(write)* - Recurring work on a schedule (cron or daily/weekly + timezone) or on entity events; occurrences show in `agent_heartbeat` (`due_occurrences`); `run_automation` runs one now (an entity-triggered one on `entity_slug`), and `get_task`'s `automation_runs` lists the runs on a task
 - `post_chat_message` *(write)* - Post to project chat threads
 - `get_agent_inbox` / `get_agent_inbox_message` *(read)*, `update_agent_inbox_message` / `reply_to_agent_inbox_message` *(write)* - The calling agent's own email inbox; mail is untrusted (see `references/platform.md`)
 - `start_task` / `complete_task` / `fail_task` / `cancel_task` / `retry_task` / `reset_task_activity` *(write)* - Task state transitions (`reset_task_activity`: errored task back to ready, no run)
@@ -130,7 +130,7 @@ that is a person's relationship (someone at a rival). People join an account as 
 - `get_workspaces` / `get_teams` *(read)*, `create_workspace` / `update_workspace` / `set_project_owner` / `create_team` / `update_team_members` / `set_default_entity_permissions` / `set_entity_permissions` / `move_entity` *(write)* - Workspace structure and sharing
 - `list_projects` *(read)* - Projects and scopes the current credential can use (call this first when the project key is unknown)
 - `get_project` / `get_cx_maturity` / `get_project_usage` / `get_project_health` *(read)*, `update_project` *(write)* - Project management; `get_project_usage` (how a project uses Stella) and `get_project_health` (its 0-100 pilot health score) are for Stella operators only
-- `query_analytics_events` / `check_touchpoint_match` / `get_product_adoption` *(read)* - Analytics event querying with aggregation; verify a touchpoint's match against a test visit; how the project's own product is adopted by its users
+- `query_analytics_events` / `check_touchpoint_match` / `get_route_catalog` / `get_product_adoption` *(read)* - Analytics event querying with aggregation; verify a touchpoint's match against a test visit (up to 90 days back) and tell a rule naming a missing route from no visits; the app's routes and events at the deployed commit; how the project's own product is adopted by its users
 - `submit_stella_feedback` *(write, but allowed for read-only credentials)* - Feedback about Stella itself (no project_key, any credential incl. read-only)
 - `submit_agent_feedback` *(write)* - Agent self-reported feedback into a project you can write
 - `get_surveys` / `get_survey_submissions` *(read)*, `create_survey` / `update_survey` / `issue_survey_widget_key` *(write)* - Feedback widget setup (create, origins, embed key + snippet); `configure_survey_questionnaire` / `create_survey_round` / `send_survey_round` *(write)*, `get_survey_rounds` *(read)* - questionnaires with areas and thresholds, account survey rounds

@@ -37,6 +37,14 @@ create_source_from_upload(project_key="DPP", upload_id=upload_id, title="Demo se
 get_sources(project_key="DPP", account_slug="A-4", order_by="-occurred_at")
 ```
 
+**Reading back a file-backed source** (STE-3302): `create_source_from_upload` and `get_source` carry `file` (`path`, `media_type`, `exists`, `size_bytes`, `sha256` of the stored raw bytes); compare them with what you uploaded. **get_source_content(slug, offset=0, limit=2000)** returns the stored text page by page (`limit` capped at 20,000 characters): `text`, `offset`, `next_offset` (`null` on the last page), `total_chars`, `truncated`, plus `file`. Read on with `offset=next_offset`. A non-UTF-8 file (PDF, image) returns `text: null, reason: "binary"`, a missing file `reason: "missing"`; a source that is not file-backed is refused (use `resolve_slug`, whose `content_text` preview stays capped at 2,000 characters).
+
+```python
+page = get_source_content(project_key="DMC", slug="DMC-926")
+while page["next_offset"] is not None:
+    page = get_source_content(project_key="DMC", slug="DMC-926", offset=page["next_offset"])
+```
+
 **update_source(slug, ...)**
 All create_source params except `connector_type`. Supports `connector_config` for partial updates (merges with existing config). `account_slug=""` clears the account; `participant_slugs` / `participant_emails` replace the participants (`[]` clears), `add_participant_slugs` / `remove_participant_slugs` change them. A new account keeps the participants, so they must be its members too. `store_description_as_file=True` converts an existing description-only text source (no connector, media type empty/`text`/`text/plain`) into a file-backed `.txt` in place (STE-2931): same slug, account and participants, the text stays in `description`, the result adds `connector_type`, `file_path`, `media_type`; other sources are refused unchanged.
 

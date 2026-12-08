@@ -290,7 +290,7 @@ A task has one **primary** link (its own `content_type` / `object_id`) and may h
 ## Personas
 
 **get_personas()**
-Returns all personas with: id, name, title, summary, age, role, expertise, location, color
+Returns all personas with: id, name, title, summary, age, role, buying_role, expertise, location, color, avatar_url (absolute URL or null)
 
 **create_persona()**
 | Parameter | Required | Type | Description |
@@ -308,9 +308,12 @@ Returns all personas with: id, name, title, summary, age, role, expertise, locat
 | description | No | str | Full description |
 | summary | No | str | Brief summary |
 | color | No | str (enum) | Lowercase color name: slate, gray, zinc, neutral, stone, red, orange, amber, yellow, lime, green, emerald, teal, cyan, sky, blue, indigo, violet, purple, fuchsia, pink, rose. Send it as a JSON string (`"blue"`); any case works, legacy integers are still accepted |
+| avatar_upload_id | No | str | Avatar image: `request_upload_url`, POST the file, pass the id (image only, one-time id) |
+
+Returns `{id, name, avatar_url}`.
 
 **update_persona(slug, ...)**
-All create_persona params.
+All create_persona params, plus `replace_avatar` (bool, default false). A persona that already has an avatar keeps it unless `replace_avatar=true`: replacing deletes the current image file. Returns `{id, name, avatar_url}`.
 
 **delete_persona(slug)**
 
