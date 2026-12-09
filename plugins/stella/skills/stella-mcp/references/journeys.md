@@ -10,10 +10,12 @@ Every tool accepts a type or stage by **name or title**: the journey type is nam
 titled "Journey", so `interaction_type="path"` and `interaction_type="Journey"` are the same.
 Results report both (`type`/`type_title`, `stage`/`stage_title`).
 
-**get_interactions(parent_slug?, stage?, interaction_type?, limit=200, offset=0)**
+**get_interactions(parent_slug?, stage?, interaction_type?, tag?, limit=200, offset=0, include_siblings=false)**
 Returns `{total, limit, offset, interactions}` (limit max 500; page with `offset` until `offset + len(interactions) >= total`).
-Each interaction has: id, title, summary, type, type_title, stage, stage_title, status, sentiment, parent_slug, children_slugs, persona_slugs, touchpoint_slugs.
+Each interaction has: id, title, summary, type, type_title, stage, stage_title, status, sentiment, parent_slug, children_slugs, persona_slugs, tag_names, touchpoint_slugs.
+`tag` keeps the interactions with that tag (name, ignoring case).
 `total: 0` means the project has none; in a workspace, product journeys live in the product's project, not the core project.
+`include_siblings=true` rolls up the workspace's other projects you may read (from the core project, a shared-area member gets every product): each item then has `project_key` and `read_only`, and a private item of another project is a stub (`is_stub`, `owner`, `request_access_url`, no content). Only readable interactions are listed.
 
 Filter parameters:
 - `parent_slug` - Get children of specific interaction
@@ -47,8 +49,8 @@ Adds ordered steps to an existing journey. Without `after_slug` they are appende
 current last step; with `after_slug` they are inserted after that step and the step that
 followed it is re-linked behind the new ones. Steps inherit the journey's stage/personas.
 
-**update_interactions_bulk(slugs, stage?, persona_slugs?, add_persona_slugs?, remove_persona_slugs?, include_children=False)**
-Atomically sets the stage and/or personas of up to 200 interactions. `include_children=true`
+**update_interactions_bulk(slugs, stage?, persona_slugs?, add_persona_slugs?, remove_persona_slugs?, add_tag_names?, remove_tag_names?, include_children=False)**
+Atomically sets the stage, personas and/or tags (add/remove, others kept) of up to 200 interactions. `include_children=true`
 also updates each listed interaction's direct children (a journey's steps). Unknown slugs
 abort the whole call. Returns `{updated, count}`.
 
@@ -79,6 +81,9 @@ Defaults when omitted:
 
 **update_interaction(slug, ...)**
 All create params + `status`, `add_*_slugs`, `remove_*_slugs`, plus:
+- `add_tag_names` / `remove_tag_names`: add or remove tags and keep the others (`tag_names` replaces
+  the whole set). Names ignore case; a missing tag is created, an unknown one to remove is ignored. The
+  result has `tag_names`, the stored tags after the update.
 - `storyboard_image_upload_id`: the step's storyboard image (Storyboard row of the journey board, not a
   touchpoint screenshot). `request_upload_url(max_files=N)`, POST the images, then one call per step with
   `{token}:{index}` or `{token}:{filename}`. Image of at most 5 MB; each id works once. The board and its PDF
@@ -88,6 +93,10 @@ All create params + `status`, `add_*_slugs`, `remove_*_slugs`, plus:
   Only at level `measured`; the note is required when its observed flow does not follow the model.
   `verified=false` removes the stamp. The status (Draft/Published) never changes. The result adds
   `verified_at`, `verified_by`, `verified_note`.
+- `pinned=true` (a journey): pin it as a tab in this project's sidebar (its default "Journey map" view, no
+  other board); `pinned=false` unpins every view of it. Like the sidebar's pin button, it needs write access
+  to the project only, no right on the journey. Every result for a journey adds `pinned` (also after a plain
+  edit); each `get_interactions` journey carries `pinned` (`null` for a step).
 The result (and each `get_interactions` item) has `pk`, `url` (journey board link, `?focus=<pk>` for a step)
 and `storyboard_image` (URL or null); `id` stays the slug. The result also has `touchpoint_slugs` and
 `touchpoints` (as in `get_interactions`): the stored list after the update, empty if none, so no re-read.
@@ -164,8 +173,13 @@ one epic can feed several versions). Comparison reads carry these fields plus `t
 date, or epic ETA, of open tasks on its mappings, their solutions and the version itself), `forecast_blocked`
 (`null`, or `reason` and `tasks_without_due_date`: set `due_date` on those with `update_task`) and `conflicts`
 (`kind`: `late_for_goal`, `not_ready_for_window`, `window_missed`, `forecast_slip`, `undated`; with `message` and
-`object`). A slip is the `forecast_slip` entry in `conflicts`, not a field. **get_roadmap(shipped_since?, include_siblings=false)** returns `items` (planned versions by target date),
-`unscheduled`, the `goals` (end dates) and `opportunities` (windows, e.g. campaigns) to plan against, and `timeline`.
+`object`). A slip is the `forecast_slip` entry in `conflicts`, not a field. **get_roadmap(shipped_since?, include_siblings=false)** returns `items` (planned versions by target date, then
+standalone opportunities with `kind` "opportunity": work that belongs to no version), `goal_groups`, `unscheduled`,
+the `goals` (end dates) and `opportunities` (windows, e.g. campaigns) to plan against, and `timeline`. An open
+opportunity is an item with `on_roadmap` true (`update_opportunity(on_roadmap=true)`; `false` removes it) or, with
+`on_roadmap` null, while it has a window that has not ended; one linked to a planned version counts under that
+version. Every item names its `goal_group` (the goal with the earliest end date it serves, or null) and
+`other_goal_ids`; `goal_groups` lists `goal_id`, `title`, `end_date` and `item_ids`, the group without a goal last.
 `include_siblings=true` also lists the planned versions of the workspace's other projects you may read. Every item,
 conflict, goal and opportunity then names its `project_key` (edit an item with that key), and `siblings` lists those
 projects.

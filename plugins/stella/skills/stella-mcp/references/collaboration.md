@@ -171,6 +171,8 @@ Threads with the quoted text each comment is anchored to, so you can address fee
 
 **set_artifact_access(project_key, artifact_id, access?, share_with_emails?)** — Change the preset and add read grants (needs permission to manage the artifact).
 
+**set_artifact_pinned(project_key, artifact_id, pinned)** — Pin or unpin the artifact as a tab in the project's sidebar (needs the right to change it; not for an archived artifact or one of the workspace shared area). Artifact payloads carry `pinned`.
+
 **create_artifact_public_link(project_key, artifact_id, expires_in_days?)** / **revoke_artifact_public_link(project_key, artifact_id)**
 Optional unauthenticated `/s/<token>/` link (default expiry 30 days). Only when the user explicitly wants a public link.
 

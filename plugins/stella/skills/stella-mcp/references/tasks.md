@@ -6,12 +6,14 @@ Tool reference for tasks: lifecycle, coding tasks, attachments, input requests, 
 
 Tasks represent work items with state machine transitions and optional input requests.
 
-**get_tasks(project_key, status?, assigned_to_email?, activity_name?, activity_status?, content_type?, content_slug?, content_id?, activity_is_null?, search?, updated_after?, priority?, min_priority?, due_before?, due_after?, has_due_date?, waiting_for_input?, pending_defaults?, derived_state?, ready?, startable?, ci_status?, watching?, order_by?, limit?, offset?, include_results?, include_description?)**
+**get_tasks(project_key, status?, assigned_to_email?, activity_name?, activity_status?, content_type?, content_slug?, content_id?, activity_is_null?, search?, updated_after?, priority?, min_priority?, due_before?, due_after?, has_due_date?, waiting_for_input?, pending_defaults?, derived_state?, ready?, startable?, ci_status?, watching?, order_by?, limit?, offset?, include_results?, include_description?, include_siblings?, in_project?)**
 Returns a paginated envelope:
 
 ```json
 {"total": 0, "limit": 50, "offset": 0, "next_offset": null, "truncated": false, "tasks": []}
 ```
+
+`include_siblings=true` rolls up the tasks of the other workspace projects you read by your own right (from the shared area: every product; otherwise the projects you belong to; never pulled down from the shared area); `in_project=KEY` narrows it to one project. Items carry `project_key` and `read_only` (another project's task you cannot change).
 
 Follow `next_offset` until it is `null`. A page is also cut to about 40,000 characters, so with `include_description` / `include_results` it holds fewer tasks than `limit`: `truncated` is then `true` and `note` says where to continue. Ask for descriptions or results only when you need them.
 

@@ -87,9 +87,10 @@ Metrics hold values over time, e.g. an experiment's metric, its baseline and eve
 | owner_email | No | str | A project member; default is the calling account |
 | goal_slug | No | str | Assign the metric to a goal (shows up in `get_goals`) |
 | key_result_id | No | int | Assign to a key result (id from `get_goals`) |
+| interaction_slugs | No | list[str] | Assign to journeys or journey steps (the journey board shows it there) |
 | builtin | No | str | `ready_coding_tasks`: Stella records the daily minimum of the project's ready coding tasks itself (sampled hourly, one value per day, first value at once). One per project; leave `metric_type` out. For a floor ("at least 10 at all times") mark the key result `additional_properties.floor=true` |
 
-Returns id (slug), name, title, url (absolute link to the metric's page), unit, metric_type, target_value, owner, goal_slugs, key_result_ids (plus builtin and current_value for a built-in metric).
+Returns id (slug), name, title, url (absolute link to the metric's page), unit, metric_type, target_value, owner, goal_slugs, key_result_ids, interaction_slugs (plus builtin and current_value for a built-in metric).
 
 A key result follows the latest value of its only (or primary) metric: `record_metric_value` updates its `current_value` and `progress`.
 
@@ -108,8 +109,8 @@ The result (and each `get_metrics` history value) carries `spread_pct` and `qual
 
 Returns the point (`value`, `measured_at`, `source`, `notes`, `recorded_by`) plus the metric's `current_value`, `previous_value` and `value_change` (the two latest values by `measured_at`) and `value_count`.
 
-**get_metrics(metric_slug=None, goal_slug=None, include_history=False, history_limit=100, metric_types=None, auto_generated=None)**
-`metric_slug` takes the metric's key or its name (the key wins; a name shared by several metrics is refused with their keys, `title` never matches). Returns metrics with id, name, title, url (absolute link to the metric's page), description, unit, metric_type, auto_generated, owner, target_value, current_value, previous_value, value_change, latest_measured_at, value_count, goal_slugs, key_result_ids. Caller-defined metrics (custom KPIs, NPS, ...) come first, then the auto-provisioned touchpoint/interaction metrics (`views`, `visitors`, `engagement`, `starts`, `completions`, `events`), each group by name. `auto_generated=False` lists only the caller-defined KPIs (use it for a first inventory), `True` only the auto ones; the default lists all. `metric_types=["custom"]` restricts to those metric type names. `goal_slug` returns the metrics assigned to the goal or its key results. Filters combine. `current_value` / `previous_value` / `value_change` come from the two latest measurements by `measured_at`; `value_count` counts all measurements (a calculated metric's last-7/30-day aggregates are not measurements and are neither counted nor listed). `include_history=True` adds `values` (the latest `history_limit` measurements, oldest first; default 100, max 1000), `history_returned` (how many are listed) and `history_truncated` (true when `value_count` is larger: pass a higher `history_limit` for the older ones).
+**get_metrics(metric_slug=None, goal_slug=None, include_history=False, history_limit=100, metric_types=None, auto_generated=None, interaction_slug=None)**
+`metric_slug` takes the metric's key or its name (the key wins; a name shared by several metrics is refused with their keys, `title` never matches). Returns metrics with id, name, title, url (absolute link to the metric's page), description, unit, metric_type, auto_generated, owner, target_value, current_value, previous_value, value_change, latest_measured_at, value_count, goal_slugs, key_result_ids, interaction_slugs (journeys and steps it is assigned to). Caller-defined metrics (custom KPIs, NPS, ...) come first, then the auto-provisioned touchpoint/interaction metrics (`views`, `visitors`, `engagement`, `starts`, `completions`, `events`), each group by name. `auto_generated=False` lists only the caller-defined KPIs (use it for a first inventory), `True` only the auto ones; the default lists all. `metric_types=["custom"]` restricts to those metric type names. `goal_slug` returns the metrics assigned to the goal or its key results, `interaction_slug` those assigned to that journey or step. Filters combine. `current_value` / `previous_value` / `value_change` come from the two latest measurements by `measured_at`; `value_count` counts all measurements (a calculated metric's last-7/30-day aggregates are not measurements and are neither counted nor listed). `include_history=True` adds `values` (the latest `history_limit` measurements, oldest first; default 100, max 1000), `history_returned` (how many are listed) and `history_truncated` (true when `value_count` is larger: pass a higher `history_limit` for the older ones).
 
 **update_metric(metric_slug, ...)**
 Fixes a metric without touching its recorded values. Leave a parameter out (`null`) to keep the current value. Same permission model as `create_metric` (project member with `mcp:write`); a metric with per-entity permissions also needs the change bit.
@@ -128,6 +129,8 @@ Fixes a metric without touching its recorded values. Leave a parameter out (`nul
 | add_goal_slugs / remove_goal_slugs | No | list[str] | Add / remove single goal assignments (not together with `goal_slugs`) |
 | key_result_ids | No | list[int] | Replace all key result assignments (`[]` removes them) |
 | add_key_result_ids / remove_key_result_ids | No | list[int] | Add / remove single key result assignments (not together with `key_result_ids`) |
+| interaction_slugs | No | list[str] | Replace all journey / step assignments (`[]` removes them) |
+| add_interaction_slugs / remove_interaction_slugs | No | list[str] | Add / remove single journey / step assignments (not together with `interaction_slugs`) |
 
 Returns the metric as `get_metrics` does, plus `changed_fields`. Each field change saves a new metric version (history in the UI); assignments to other objects (e.g. touchpoints) are left alone.
 
@@ -148,7 +151,7 @@ Correct or delete one wrong manual measurement without deleting the metric (STE-
 ## Insights
 
 **get_insights(source_slug=None, account_slug=None, include_custom_fields=False, external_ref=None, limit=None, offset=None)**
-Returns all insights (see "Paging the idea lists") with: id, title, summary, type, status, mandatory, account, opportunity_slugs, solution_slugs, source_slugs, task_slugs, tag_names (plus the idea keys below). `account` (`slug`, `name`, `url` or null) is derived from the insight's sources: the one customer account they are linked to (sources without an account are ignored; different accounts give null). `account_slug` (`A-…`) keeps the insights with that account. `create_insight` / `update_insight` return `account` too.
+Returns all insights (see "Paging the idea lists") with: id, title, summary, type, status, mandatory, account, interaction_slugs (linked journeys and steps), opportunity_slugs, solution_slugs, source_slugs, task_slugs, tag_names (plus the idea keys below). `account` (`slug`, `name`, `url` or null) is derived from the insight's sources: the one customer account they are linked to (sources without an account are ignored; different accounts give null). `account_slug` (`A-…`) keeps the insights with that account. `create_insight` / `update_insight` return `account` and `interaction_slugs` too; `resolve_slug` on an insight returns `interaction_slugs` next to persona, touchpoint and source slugs.
 
 **create_insight()**
 | Parameter | Required | Type | Description |
@@ -159,7 +162,7 @@ Returns all insights (see "Paging the idea lists") with: id, title, summary, typ
 | insight_type | No | str | InsightType name. Defaults: `pain`, `gain` (observations), `theory` (hypothesis to test; the default), `idea`, `question`. Organizations may add their own. |
 | experience_impact | No | float | -2.0 to 2.0 |
 | persona_slugs | No | list[str] | Link to personas |
-| interaction_slugs | No | list[str] | Link to interactions |
+| interaction_slugs | No | list[str] | Link to journeys or journey steps |
 | touchpoint_slugs | No | list[str] | Link to touchpoints |
 | source_slugs | No | list[str] | Link to sources |
 | tag_names | No | list[str] | Create/link tags |
@@ -175,7 +178,7 @@ All create params + `status`, `weight`, `emoji`, `add_*_slugs`, `remove_*_slugs`
 ## Opportunities
 
 **get_opportunities(external_ref=None, include_custom_fields=False, status_type=None, include_delivery=False, delivery=None, limit=None, offset=None)**
-Returns all opportunities (see "Paging the idea lists") with: id, title, summary, type, status, the ratings value_customer_score, value_business_score and effort (read them back before `update_opportunity` overwrites one), window_start, window_end, insight_slugs, source_slugs, solution_slugs, task_slugs, tag_names (plus the idea keys below). `include_delivery=true` adds `delivery`, the verdict of the detail page (STE-2873): `verdict` (`delivered`, `partly`, `in_delivery`, `not_started`, `no_evidence`), `reason`, `solutions` `[{slug, status}]` and `tasks` `[{slug, status, state, online}]`. `delivery="delivered"` keeps only that verdict: one call lists every open opportunity that looks done, with its evidence.
+Returns all opportunities (see "Paging the idea lists") with: id, title, summary, type, status, the ratings value_customer_score, value_business_score and effort (read them back before `update_opportunity` overwrites one), window_start, window_end, insight_slugs, interaction_slugs, source_slugs, solution_slugs, task_slugs, tag_names (plus the idea keys below). `include_delivery=true` adds `delivery`, the verdict of the detail page (STE-2873): `verdict` (`delivered`, `partly`, `in_delivery`, `not_started`, `no_evidence`), `reason`, `solutions` `[{slug, status}]` and `tasks` `[{slug, status, state, online}]`. `delivery="delivered"` keeps only that verdict: one call lists every open opportunity that looks done, with its evidence.
 
 **get_opportunity(slug)**
 Full details of one opportunity: description, scores, effort, custom_fields, comment_count, interaction/touchpoint/insight/source/related-opportunity slugs, `solution_slugs`, `task_slugs` (tasks linked to the opportunity itself) and `solution_task_slugs` (tasks linked, primary or additional, to any of its solutions, e.g. their implementation tasks).
@@ -190,12 +193,13 @@ Full details of one opportunity: description, scores, effort, custom_fields, com
 | status | No | str | OpportunityStatus name (default: the organization's default status) |
 | tag_names | No | list[str] | Set tags (missing tags are created) |
 | source_slugs | No | list[str] | Link to sources |
+| interaction_slugs | No | list[str] | Link to journeys or journey steps (returned as `linked_interactions`) |
 | task_slugs | No | list[str] | Link tasks of the project (see "Linking tasks") |
 | mandatory | No | bool | Mandatory opportunity |
 | experiment, external_ref | No | dict, str | Draft measure-first block, import reference |
 | window_start, window_end | No | str | Time window (`YYYY-MM-DD`) in which it can be used, e.g. a campaign; an end before the start is refused |
 
-One call sets everything: an unknown status, insight, source or task slug refuses it and creates nothing.
+One call sets everything: an unknown status, insight, journey, source or task slug refuses it and creates nothing.
 
 **update_opportunity(slug, ...)**
 | Parameter | Type | Description |
@@ -212,9 +216,11 @@ One call sets everything: an unknown status, insight, source or task slug refuse
 | source_slugs | list[str] | Replace linked sources |
 | add_source_slugs | list[str] | Add to linked sources |
 | remove_source_slugs | list[str] | Remove from linked sources |
+| interaction_slugs / add_interaction_slugs / remove_interaction_slugs | list[str] | Replace / add / remove linked journeys and steps (response carries `interaction_slugs`) |
 | add_task_slugs / remove_task_slugs | list[str] | Link / unlink tasks (see "Linking tasks") |
 | tag_names | list[str] | Set tags |
 | window_start, window_end | str | Time window (`YYYY-MM-DD`, `""` clears); the journey roadmap checks versions against it |
+| on_roadmap | bool | `true` makes the opportunity a row of its own on the roadmap (`get_roadmap` item of `kind` "opportunity"), `false` removes it, also with a window. Stored null = automatic: a row while it has a window that has not ended |
 
 **delete_opportunity(slug)**
 
