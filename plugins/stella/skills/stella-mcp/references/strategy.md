@@ -95,6 +95,9 @@ Returns id (slug), name, title, url (absolute link to the metric's page), unit, 
 A key result follows the latest value of its only (or primary) metric: `record_metric_value` updates its `current_value` and `progress`.
 
 **record_metric_value()**
+
+A metric with per-entity permissions needs the change bit, as for `update_metric_value`.
+
 | Parameter | Required | Type | Description |
 |-----------|----------|------|-------------|
 | metric_slug | Yes | str | The metric's key (`id` from `create_metric` / `get_metrics`, e.g. `STE-12`) or its name |
@@ -220,7 +223,9 @@ One call sets everything: an unknown status, insight, journey, source or task sl
 | add_task_slugs / remove_task_slugs | list[str] | Link / unlink tasks (see "Linking tasks") |
 | tag_names | list[str] | Set tags |
 | window_start, window_end | str | Time window (`YYYY-MM-DD`, `""` clears); the journey roadmap checks versions against it |
+| manual_human_hours, manual_agent_hours | float | Total effort set by hand, in hours of people and of agents; replaces the figure of the `effort` level when the roadmap sums up remaining effort. `clear_manual_effort=true` removes both |
 | on_roadmap | bool | `true` makes the opportunity a row of its own on the roadmap (`get_roadmap` item of `kind` "opportunity"), `false` removes it, also with a window. Stored null = automatic: a row while it has a window that has not ended |
+| roadmap_rank, clear_roadmap_rank | int, bool | Place of the opportunity in the roadmap's order (1 is first; the other initiatives are renumbered); `get_roadmap` projects finishes in that order. Needs an opportunity that is a roadmap item of its own. `clear_roadmap_rank=true` unranks it. The response carries `rank` |
 
 **delete_opportunity(slug)**
 
@@ -260,6 +265,7 @@ A solution's insights are its direct insights plus the insights of its linked op
 | rating_viability_score | float | DVF: Viability |
 | rating_feasibility_score | float | DVF: Feasibility |
 | complexity | int | Complexity level |
+| manual_human_hours, manual_agent_hours | float | Total effort set by hand, in hours of people and of agents; replaces the figure of the `complexity` level when the roadmap sums up remaining effort. `clear_manual_effort=true` removes both |
 | validation | float | Validation progress |
 | implementation | float | Implementation progress |
 | opportunity_slugs | list[str] | Replace linked opportunities |

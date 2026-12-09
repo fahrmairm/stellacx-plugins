@@ -40,6 +40,8 @@ Appends timestamped entry to today's daily journal. Auto-creates daily page. Alw
 **append_to_note(project_key, agent_email, note_id_or_title, content)**
 Appends content to existing note (fails if not found). `note_id_or_title` accepts an integer note id or a case-insensitive title.
 
+Note write tools (`create_note`, `update_note`, `append_to_note`, `replace_note_section`, `set_note_preamble_fields`, `split_note_section`, `journal`, `sync_category_pages`, `create_wiki_document`) return a compact result: the note's id, slug, title, `current_version`, `updated_at`, `body_size` (UTF-8 bytes) and `body_sha256`, not the body you just wrote. Pass `return_content=true` to also get `content`, or read it with `get_note` / `get_note_section`. `sync_category_pages` returns `before` / `after` only on a dry run (otherwise `before_size` / `after_size`).
+
 ---
 
 ## Wiki document pages (own credential)

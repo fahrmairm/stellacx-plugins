@@ -256,7 +256,7 @@ Content records store articles, posts, documents, and other ingested material. T
 Returns full content record with text, topics, customers, and optional comment thread.
 
 **update_content(content_id, ...)**
-All create params (except topic_id/scratchpad) + `clear_cover_image`, `clear_document_file`, `add_customer_slugs`, `remove_customer_slugs`. Supports topic-level updates via `topic_id` + `relevance`/`insights`.
+All create params (except topic_id/scratchpad) + `clear_cover_image`, `clear_document_file`, `add_customer_slugs`, `remove_customer_slugs`. Supports topic-level updates via `topic_id` + `relevance`/`insights`. Returns a compact result with `text_size` and `text_sha256` instead of the full `text`; pass `return_content=true` to get `text` too.
 
 **list_contents(project_key, ...)**
 | Parameter | Required | Type | Description |

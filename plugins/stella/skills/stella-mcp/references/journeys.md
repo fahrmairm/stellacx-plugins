@@ -172,14 +172,26 @@ refused, nothing is written) and links tasks or epics to the version (a task lin
 one epic can feed several versions). Comparison reads carry these fields plus `task_slugs`, `forecast` (latest due
 date, or epic ETA, of open tasks on its mappings, their solutions and the version itself), `forecast_blocked`
 (`null`, or `reason` and `tasks_without_due_date`: set `due_date` on those with `update_task`) and `conflicts`
-(`kind`: `late_for_goal`, `not_ready_for_window`, `window_missed`, `forecast_slip`, `undated`; with `message` and
-`object`). A slip is the `forecast_slip` entry in `conflicts`, not a field. **get_roadmap(shipped_since?, include_siblings=false)** returns `items` (planned versions by target date, then
+(`kind`: `late_for_goal`, `not_ready_for_window`, `window_missed`, `forecast_slip`, `over_capacity`, `undated`; with
+`grade` (`late`: a date set by hand misses the commitment, or it lies before the projected finish range; `at_risk`: it
+lies inside the range; null for `undated`), `message` and `object`). A slip is the `forecast_slip` entry in `conflicts`, not a field. **get_roadmap(shipped_since?, include_siblings=false)** returns `items` (planned versions by target date, then
 standalone opportunities with `kind` "opportunity": work that belongs to no version), `goal_groups`, `unscheduled`,
 the `goals` (end dates) and `opportunities` (windows, e.g. campaigns) to plan against, and `timeline`. An open
 opportunity is an item with `on_roadmap` true (`update_opportunity(on_roadmap=true)`; `false` removes it) or, with
 `on_roadmap` null, while it has a window that has not ended; one linked to a planned version counts under that
 version. Every item names its `goal_group` (the goal with the earliest end date it serves, or null) and
 `other_goal_ids`; `goal_groups` lists `goal_id`, `title`, `end_date` and `item_ids`, the group without a goal last.
+Every planned item also carries `rank` (set by hand, or null), `position` (its place in the order: ranked items,
+then unranked ones by earliest commitment and goal priority), `effort_state` (unsized, stub, sized, broken_down),
+`remaining_hours` (`human` / `agent`, each `low` / `likely` / `high`) and `projection`: `projected_start`,
+`optimistic_finish`, `likely_finish`, `pessimistic_finish` and `bottleneck` (human or agent). Items draw their
+hours from the project's planned capacity week by week, strictly in that order; a `planned_start` is the first week
+a version draws from, and an open task due later moves the finish to its due date. Without a projection,
+`projection_blocked` gives `code` (unsized, no_capacity, beyond_horizon) and `reason`. `rank_order` lists the item
+ids in order and `capacity` the hours per week used (`basis` measured, manual or none; set a manual capacity with
+`update_project(roadmap_capacity=...)`). Reorder with `update_journey_comparison(roadmap_rank=N)` or
+`update_opportunity(roadmap_rank=N)` (1 is first; the others are renumbered; `clear_roadmap_rank=true` unranks):
+moving an item up makes it finish earlier and the overtaken ones later.
 `include_siblings=true` also lists the planned versions of the workspace's other projects you may read. Every item,
 conflict, goal and opportunity then names its `project_key` (edit an item with that key), and `siblings` lists those
 projects.
