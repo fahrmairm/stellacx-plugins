@@ -75,7 +75,7 @@ In the lists below, read tools are in the Get column or marked *(read)*; everyth
 | Artifacts | `list_artifacts`, `get_artifact`, `get_artifact_comments` | `publish_artifact` | `publish_artifact` (artifact_id), `set_artifact_access`, `set_artifact_pinned` (sidebar tab), `resolve_artifact_comment`, `create_artifact_public_link`, `revoke_artifact_public_link` | — (UI only) |
 | Boards (public links) | `get_shared_artifacts` | `create_shared_artifact` | `update_shared_artifact` | — |
 | Dashboards | `get_dashboards` / `list_dashboard_templates` | `create_dashboard` (from a template, idempotent) | `update_dashboard` (pin as tab, title) | — (UI only) |
-| Feedbacks | `get_feedbacks` (incl. open `insight_suggestions`) | — | `update_feedback_status`, `decide_insight_suggestion` | — |
+| Feedbacks | `get_feedbacks` (incl. open `insight_suggestions`) | — | `update_feedback_status`, `decide_insight_suggestion`, `suggest_journey_insights` | — |
 
 **Person vs account:** a customer is a person (`create_customer`, slug `C-{number}`). A company, organization,
 competitor or school is an account (`create_account`, slug `A-{number}`), even with no members yet (e.g. a
@@ -91,6 +91,7 @@ that is a person's relationship (someone at a rival). People join an account as 
 - Filing a code change for later: `create_task(..., estimate=..., coding=true, dispatch=false)`, never a plain task (Stella picks the coding activity from the estimate; see `references/tasks.md`)
 - A task that needs a person's OK before anyone starts it: add `request_dispatch_ok=true` (not a sentence in the summary); it lands in their "Awaiting dispatch OK" queue and daily digest
 - `list_repo_connectors` / `get_repo_connector` *(read)* - Read how a project's GitHub repository connectors are set up (Builder+, see `references/platform.md`; `update_repo_connector` *(admin)* changes their PR pipeline settings such as `deploy_mode`)
+- `get_design_context` *(read)* - The repository's design system for mock-ups and UI work: tokens, every component with its parameters, UI rules, and the real source of single components (`sources`)
 - `get_inbound_emails` *(read)* - Mail to the project's feedback addresses as metadata: status, reject reason, sender check, attachment scans (Builder+, see `references/platform.md`)
 - `create_source_from_content` *(write)* - Promote content to source (preserves lineage)
 - `extract_content` *(write)* - Extract article content from URL

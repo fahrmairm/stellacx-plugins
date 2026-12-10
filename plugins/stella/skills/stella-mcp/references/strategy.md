@@ -238,6 +238,19 @@ Returns all solutions (see "Paging the idea lists") with: id, title, summary, ty
 
 **get_solution(slug)**
 Full details, including interaction/touchpoint/opportunity/insight/source/related-solution slugs, tag_names and task_slugs.
+Also `mocks`: the solution's mock images, each with `id`, `page`, `state`, `status` (`proposed` / `approved` / `redraw`), `source`, `title` and a stable `url`. A cover image set in the solution form comes first (`source: "cover"`, `status: "cover"`, `id: null`); it is never approved. `intended_mock` is the first approved one, or `null`.
+
+**add_solution_mocks(slug, mocks)**
+Attaches mock images to a solution: what the pages it changes should look like. Upload the files first (`request_upload_url(max_files=N)`, then POST them), then pass `mocks=[{"upload_id": "<token>:0", "page": "/checkout/", "state": "default"}, {"upload_id": "<token>:1", "page": "/checkout/", "state": "error"}]`. `page` is the URL path, `state` an optional short name; several states of one page are several mocks. PNG, JPEG or WebP, at most 5 MB each and 20 per call; all or nothing. A new mock is `proposed`; the same image for the same page and state is reported as `duplicate`. The image URL needs no sign-in: dev or demo data only.
+
+**remove_solution_mock(slug, mock_id)**
+Removes one attached mock (`id` from `get_solution`'s `mocks`). The cover image is not removed here.
+
+**review_solution_mock(slug, mock_id, decision, note?)**
+Approves a mock (`decision="approve"`) or sends it back (`decision="redraw"`, `note` required: what to change). Needs a person's sign-in; Stella's agents do not review. Only that mock changes. An approved mock is the target of the coding tasks linked to the solution: their prompts list it and `get_task_attachments` returns it (`source: "solution_mock"`). `get_solution` shows each mock's `status` (`proposed`, `approved`, `redraw`; the cover image is `cover`), `note`, `reviewed_by`, `reviewed_at` and `reviews`.
+
+**generate_solution_mock(slug, page=None, state=None, cap_usd=None, connector_id=None)**
+Has Stella generate a mock-up for the solution from its text and the repository's design context: a static HTML page (published as an artifact) rendered to a PNG that is attached as a `proposed` mock labelled by `page` and `state`. Leave `page` and `state` out to let the model choose; `cap_usd` lowers the spend cap of this mock (the result's `max_cap_usd` is the limit). Runs in the background: the result carries `task_slug`; read the outcome with `get_task` (`results.mock`, `results.artifact`, `results.cost_usd`, or the error and its reason, with the solution unchanged). Every run adds a mock and replaces none. Refused while another generation of the solution runs and for a project without a repository connector.
 
 **create_solution()**
 | Parameter | Required | Type | Description |
@@ -252,6 +265,7 @@ Full details, including interaction/touchpoint/opportunity/insight/source/relate
 | experiment | No | dict | Draft measure-first block (see "Draft experiment on an idea") |
 | external_ref | No | str | Import reference, e.g. `scratchpad:17` |
 | task_slugs | No | list[str] | Link tasks of the project (see "Linking tasks") |
+| interaction_slugs | No | list[str] | Link to journeys or journey steps (returned as `linked_interactions`; an unknown slug refuses the call) |
 
 A solution's insights are its direct insights plus the insights of its linked opportunities (linked automatically, as in the UI). The response lists them as `linked_insights`.
 
@@ -276,6 +290,7 @@ A solution's insights are its direct insights plus the insights of its linked op
 | insight_slugs | list[str] | Replace the direct insights |
 | add_insight_slugs | list[str] | Add direct insights |
 | remove_insight_slugs | list[str] | Remove direct insights (an opportunity's insights stay while the opportunity is linked) |
+| interaction_slugs / add_interaction_slugs / remove_interaction_slugs | list[str] | Replace / add / remove linked journeys and steps (response carries `interaction_slugs`; an unknown slug refuses the call and writes nothing) |
 | add_task_slugs / remove_task_slugs | list[str] | Link / unlink tasks (see "Linking tasks") |
 | tag_names | list[str] | Set tags |
 | experiment | dict | Replace the draft measure-first block |

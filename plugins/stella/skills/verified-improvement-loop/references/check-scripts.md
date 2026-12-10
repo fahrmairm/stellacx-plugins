@@ -59,3 +59,7 @@ The script runs on the helper of the task's local runtime (never on the Stella s
 ## The agent fallback
 
 Whenever the script does not settle the wake (it escalates, fails, crashes, times out, is refused; or the runtime is a server or cloud runtime, or the helper is too old to run scripts), the agent is woken as before. Its prompt names the script and carries its output, fenced as data. It takes the reading itself, may run the script, and acts on the block as usual. So a check script is never the only way a done-check gets read: keep the block's instructions complete for the agent too.
+
+## A data check (row counts per dataset)
+
+For a change that loads data, the script counts rows through a read-only endpoint or query and reports one guardrail per dataset slug, each registered with a `floor` (`{"id": "reach-annex-xvii", "floor": 110}`): `{"status": "pass", "reading": {"values": {"primary": 118, "guardrails": {"reach-annex-xvii": 118}}, "measured_at": "…", "source": "GET /api/reference-data/counts"}}`. Never put a credential in the script; use a public or read-only endpoint. When the script cannot run (`get_task` → `results.experiment.check_summary.check_script.reasons`: a person's task, no repository connector), record the same reading with `experiment_record_reading`. On a task that already closed Online, each reading is judged at once (`judged_now: true`): a pass verifies the done-check without reopening the task.
