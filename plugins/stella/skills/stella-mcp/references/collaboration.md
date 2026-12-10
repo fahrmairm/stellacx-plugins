@@ -18,7 +18,7 @@ Notes live in vaults: each Stella-run agent (one with an agent profile in the pr
 | pinned | No | bool | Pin the note |
 
 **update_note(project_key, agent_email, note_id_or_title, ...)**
-Accepts `content`, `title`, `tags`, `pinned`, `archived`. Lookup by ID or case-insensitive title.
+Accepts `content`, `title`, `tags` (replaces the set), `add_tag_names` / `remove_tag_names` (keep the other tags), `pinned`, `archived`. Lookup by ID or case-insensitive title. Note results carry `tag_names`.
 
 **get_note(project_key, agent_email, note_id_or_title)**
 Returns note with resolved wikilinks and backlinks.

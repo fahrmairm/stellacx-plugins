@@ -56,7 +56,7 @@ In the lists below, read tools are in the Get column or marked *(read)*; everyth
 | Opportunities | `get_opportunities` / `get_opportunity` | `create_opportunity` | `update_opportunity` | `delete_opportunity` |
 | Solutions | `get_solutions` / `get_solution` | `create_solution` | `update_solution` | `delete_solution` |
 | Personas | `get_personas` | `create_persona` | `update_persona` | `delete_persona` |
-| Interactions | `get_interactions` | `create_interaction` / `create_journey` / `add_interaction_steps` | `update_interaction` (`pinned` pins a journey as a tab) / `update_interactions_bulk` | `delete_interaction` |
+| Interactions | `get_interactions`, `get_journey_board` (board as rendered) | `create_interaction` / `create_journey` / `add_interaction_steps` | `update_interaction` (`pinned` pins a journey as a tab) / `update_interactions_bulk` | `delete_interaction` |
 | Touchpoints | `get_touchpoints` | `create_touchpoint` / `create_touchpoints_bulk` / `add_touchpoint_image(s)` | `update_touchpoint` | `delete_touchpoint` |
 | Sources | `get_sources` / `get_source` | `create_source` | `update_source` | `delete_source` |
 | Evidence | `get_evidence` | `create_evidence` / `create_evidence_bulk` | — | — |

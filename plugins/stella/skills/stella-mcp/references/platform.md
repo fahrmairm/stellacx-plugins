@@ -147,6 +147,11 @@ Enum/type discovery tools. Most require no parameters (global) or just `project_
 - `get_source_categories(project_key)` → `[{ name, title, category_type, is_default }]`
 - `get_tags(project_key)` → `[{ name, count, counts }]`: `count` over every tagged model (journeys included),
   `counts` per model, e.g. `{"interaction": 42}`
+- **Tags** on goals, insights, opportunities, solutions, decisions, sources, customers, notes, touchpoints and
+  journeys (STE-3428, STE-4038): `tag_names` (notes: `tags`) **replaces the whole set**, so a tag you did not
+  read is dropped. To change one tag, pass `add_tag_names` / `remove_tag_names` to the update tool: the other
+  tags stay, names ignore case, a missing tag is created and an unknown one to remove is ignored. Every
+  create, update and read result of these entities carries `tag_names` (the stored tags, sorted by name).
 - `get_topics(project_key, parent_id?, label?)` → `[{ id, title, label, keywords, description, parent_id, content_count }]`
 - `fetch_topic_trends(project_key, topic_id, timeframe?, geo?, include_related?)` → `{ topic_id, rate_limited, keywords, timeframe, geo, fetched_at, recent_interest, related_queries, related_topics }`; on a Google rate limit `{ topic_id, rate_limited: true, detail }`
 
@@ -175,7 +180,7 @@ Organization and workspace administration (organizations, members, agent MCP key
 **get_project(project_key)** → `{ id, name, key, title, summary, description, project_type, project_type_id, workspace_id, workspace_name, organization_id, organization_name }` — the workspace and organization the project belongs to
 
 **update_project(project_key, title?, name?, summary?, description?, gate_policies?, roadmap_capacity?)**
-`gate_policies` (human project admins only): `{gate: {"mode", "agents"?, "unattended"?} | null}` for `ready`, `plan_review`, `code_review`, `merge`. Modes: `human`; `self_ok` (plan_review); `agents` (ready: `[{"agent_email", "max_estimate": "XS"|"S"}]`, merge: `[{"agent_email"}]`). `unattended: true` on merge lets agents merge tasks an agent gave the dispatch OK for. `null` removes the project's override. The old `merge_gate_agents` / `standing_dispatch_ok` parameters still work for one release.
+`gate_policies` (human project admins only): `{gate: {"mode", "agents"?, "unattended"?} | null}` for `ready`, `plan_review`, `code_review`, `merge`. Modes: `human`; `self_ok` (plan_review); `agents` (ready: `[{"agent_email", "max_estimate": "XS"|"S"}]`, merge: `[{"agent_email"}]`). `unattended: true` on merge lets agents merge tasks an agent gave the dispatch OK for. `null` removes the project's override. The old `merge_gate_agents` / `standing_dispatch_ok` parameters are refused: use `gate_policies`.
 
 **get_cx_maturity(project_key, disabled_rules?)**
 Returns CX maturity assessment: `{ overall_score, dimensions, top_hints }`. Use `disabled_rules` to skip specific rule IDs (e.g., `["CXF005"]`).

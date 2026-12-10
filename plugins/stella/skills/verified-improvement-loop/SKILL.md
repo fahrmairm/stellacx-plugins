@@ -41,6 +41,7 @@ Look for where the KPI is lost, and use evidence rather than opinion:
 - `get_analytics_signals` / `query_analytics_events` when the project tracks events.
 
 Write the weak spot as a hypothesis: **"If we <change>, <metric> moves from <baseline> to <target>, because <reason>."** A hypothesis lives on an insight or a solution, never on the task that makes the change: that task only carries a short done-check sized by its estimate (XS 1 h, S 24 h, M 72 h; `references/lifecycle.md`, "A task is not a hypothesis").
+A change built to learn (it goes if the hypothesis fails) sets its kill threshold now, before the build, and its kill decision is due at the end of the window, the decide-by date (the `stella-methodology` skill, "Build to learn vs build to maintain").
 <!-- stella-skill: scope=mcp:write -->
 Store it as a theory insight with `create_insight(project_key, title=<hypothesis>, insight_type="theory", summary=...)`. Its slug becomes `hypothesis_insight`, and the verdict will land there as evidence.
 <!-- /stella-skill -->

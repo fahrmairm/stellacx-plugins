@@ -121,6 +121,16 @@ Detail and anti-patterns: `references/implementation_handoff.md`.
 
 Hand off at the **abstract solution** level. People own the path from signal to solution direction; the implementing agent owns design, build and test. A solution is ready when it is `approved` and has a title, a summary, a direction, a scope (what is in and out), acceptance criteria written as input → expected result, DVF scores and its measure-first block. A reviewing agent posts a formal review with `agent_review_pr` (inline comments; `REQUEST_CHANGES` or `APPROVE`).
 
+## Ambition and validation
+
+Full tools: `references/ambition_and_validation.md`. When agents make building cheap, the bottleneck moves to verifying, deciding and killing.
+
+- **Ambition ladder** (2x / 5x / 10x / 100x): name the rung you are on and the bottleneck of the next one; rungs can be skipped, checks cannot.
+- **Estimate challenge**: divide the estimate by 30, ask what would have to be true, and sort the blockers into real constraints, assumed constraints and missing verification.
+- **Test funnel** inside validation levels 3–4: many real prototypes → dogfood → five-user tests → fake door or small cohort → A/B.
+- **Build to learn vs build to maintain**: a learning build gets its measure-first block before launch, a kill decision due by the decide-by date and a limited blast radius.
+- **Failed-attempts list**: record task, prompt, context and failed check, and re-run with better input and newer models.
+
 ## Best practices
 
 More: `references/best_practices.md`.
@@ -157,6 +167,7 @@ Detail: `references/working_in_stella.md`.
 | `references/journey_stages_reference.md` | you choose or customize stages |
 | `references/visualization_guide.md` | you pick a board, whiteboard or chart |
 | `references/best_practices.md` | you check quality (5 Whys, evidence, sentiment, reuse) |
+| `references/ambition_and_validation.md` | you raise ambition, challenge an estimate, run a test funnel or decide whether a build is meant to learn or to stay |
 | `references/applications.md` | you use journeys to scope a prototype or MVP, or work on a mobile app |
 | `references/example_workflows.md` | you want worked end-to-end examples |
 | `references/working_in_stella.md` | you need the data hierarchy, views, variants or agent support |

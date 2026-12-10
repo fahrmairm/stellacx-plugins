@@ -22,6 +22,10 @@ Filter parameters:
 - `stage` - Filter by stage name or title
 - `interaction_type` - Filter by type name or title
 
+**get_journey_board(journey_slug, view?)** *(read)*
+What the journey board shows, in one call: `{journey_slug, journey_title, view: {id, label}, lanes: [{id, label, hidden, conditional, active}], steps: [{slug, title, order, stage, summary, description, sentiment, storyboard_image_url, personas, touchpoints: [{slug, title, is_planned, metric_values, lane, shown}], top_touchpoints_by_volume: [{slug, views, volume_percent}], metrics: [{metric_id, metric_type, name, title, current_value}], cards: {insights, opportunities, solutions}}]}`.
+`view` is a view label or id (default: the journey's default view; an unknown one is refused with the valid labels). Opportunity and solution cards carry `via`, every path they reach the step by (`insight`, `opportunity`, `direct`). Hidden lanes are listed with `hidden: true` and their content is still returned; metrics are values, not cards: `metrics` is the step's Metrics lane, and each touchpoint has its `metric_values` and `shown` (the Touchpoints lane shows the top three by views). A shared-area reader can pass a product's journey slug with the shared project's key. Use it to verify a journey (e.g. a demo setup) against the board.
+
 **create_journey(title, steps?, ...)** — preferred for journeys
 Creates a journey (default: the project's `path` type) and its ordered steps in **one call**.
 Each step becomes a child linked to the previous step as its predecessor, so list order is
@@ -123,7 +127,7 @@ per modelled transition `sessions` and `share` (flag `not_made`), the top 3 `unm
 newest events (`truncated`), cached per day, counts only. Without it, the whole project:
 - `totals`: journeys per level, `excluded_variants`, steps, measured steps, orphan touchpoints
 - `journeys`: every journey you can read
-- `orphan_touchpoints`: touchpoints of the project no interaction of any project links (attach to a step)
+- `orphan_touchpoints`: touchpoints of the project no interaction of any project links (attach to a step), each with its route `family` and `suggested_steps` (`counts_in_totals: false` = a planned journey, no coverage gain); `orphan_groups` groups them by family, else parent (plan one journey per group)
 - `traffic`: pages with pageviews, per analytics source, classed `covered` (a touchpoint on a step of a
   counted journey of this project matches it), `touchpoint_only` or `unmatched`;
   `page_view_coverage` is the share of pageviews on covered pages; pages a coverage exclusion
@@ -172,9 +176,9 @@ refused, nothing is written) and links tasks or epics to the version (a task lin
 one epic can feed several versions). Comparison reads carry these fields plus `task_slugs`, `forecast` (latest due
 date, or epic ETA, of open tasks on its mappings, their solutions and the version itself), `forecast_blocked`
 (`null`, or `reason` and `tasks_without_due_date`: set `due_date` on those with `update_task`) and `conflicts`
-(`kind`: `late_for_goal`, `not_ready_for_window`, `window_missed`, `forecast_slip`, `over_capacity`, `undated`; with
+(`kind`: `late_for_goal`, `not_ready_for_window`, `window_missed`, `forecast_slip`, `over_capacity`, `undated`, `work_before_start`; with
 `grade` (`late`: a date set by hand misses the commitment, or it lies before the projected finish range; `at_risk`: it
-lies inside the range; null for `undated`), `message` and `object`). A slip is the `forecast_slip` entry in `conflicts`, not a field. **get_roadmap(shipped_since?, include_siblings=false)** returns `items` (planned versions by target date, then
+lies inside the range; null for `undated`), `message` and `object`). A slip is the `forecast_slip` entry in `conflicts`, not a field; `work_before_start` (late) means open leaf tasks behind the version are due before its `planned_start`, so date the work or move the start. **get_roadmap(shipped_since?, include_siblings=false)** returns `items` (planned versions by target date, then
 standalone opportunities with `kind` "opportunity": work that belongs to no version), `goal_groups`, `unscheduled`,
 the `goals` (end dates) and `opportunities` (windows, e.g. campaigns) to plan against, and `timeline`. An open
 opportunity is an item with `on_roadmap` true (`update_opportunity(on_roadmap=true)`; `false` removes it) or, with
@@ -297,11 +301,13 @@ already has (same bytes) is skipped and returned with `duplicate=true`.
 | icon | str | Icon name |
 | analytics_mode | str | own, aggregate, none |
 | source_slug | str | Link to existing source |
-| tag_names | list[str] | Set tags |
+| tag_names | list[str] | Set tags (replaces the set) |
+| add_tag_names / remove_tag_names | list[str] | Add or remove tags, keep the others; the result has `tag_names` |
 | scheduled_at | str | ISO datetime for activation |
 | active_until | str | ISO datetime for retirement |
 | auto_transition | bool | Enable auto-status transitions |
 | cascade_title | bool | Also update source + content titles (requires matching titles) |
+| cascade_tags | bool | Also give the linked source the new tags (requires the source to have had the old ones) |
 
 **delete_touchpoint(slug, force=False)**
 Set `force=True` to delete children.

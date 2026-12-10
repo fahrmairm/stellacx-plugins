@@ -59,7 +59,7 @@ When `primary.metric_slug` (and the guardrails' `metric_slug`) bind project metr
 - `get_weekly_review(project_key, week?)`: every active goal and experiment task as such rows, "needs decision" first, plus `coverage` (share with a complete, bound block and a fresh verdict), `active_count`, `unbound_count`, `no_block_count`. `week="YYYY-Www"` returns a past week's snapshot. `compact=true` writes each row as one line (`columns`: `slug | verdict | bound | phase | decision_date | data_as_of | reasons | title`) with the reasons keyed once under `reasons`: use it to list every active row without the result being cut. Filters `verdict` (or `no_block`), `bound=false` (the unbound rows) and `kind` (`goal`/`task`) leave the counts as they are; rows are paged with the list envelope (`items_key="rows"`, follow `next_offset`). The same review is the page `/experiments/review/`.
 
 **update_goal(slug, ...)**
-All create_goal params + `status`, `progress`, `add_*_slugs`, `remove_*_slugs`. An omitted argument leaves the goal unchanged. `experiment` replaces the stored block (`{}` removes it).
+All create_goal params + `status`, `progress`, `add_*_slugs`, `remove_*_slugs`. An omitted argument leaves the goal unchanged. `experiment` replaces the stored block (`{}` removes it). `add_tag_names` / `remove_tag_names` add or remove tags and keep the others (see "Tags" in platform.md); the result has `tag_names`.
 
 **Key result baselines.** Give every key result its first value when you create it: `baseline` (a number; **0 is a valid baseline**) is recorded as a measurement on the key result's metric at `baseline_measured_at` (ISO with a timezone; default now; a value already stored at that time is refused). **When the metric already exists, pass its `metric_slug`**: it becomes the key result's metric and no new one is created; without `baseline` no value is written. Only a key result with no metric and no `metric_slug` gets a new `custom` metric, named after its `metric` text (else its title). When the data does not exist yet, pass `no_baseline_reason` instead: no value is written and the key result stays flagged as unmeasured. Never invent a value. A key result with neither is still created; the result then lists it in `baseline_prompt` (`{message, key_results: [{key_result_id, title}]}`). Both return `key_results: [{id, title, metric_slugs}]`. `update_goal(key_results=...)` takes the full list: an item with `id` updates that key result in place (metrics, history and deferral stay; no need to re-send `metric_slug`), an item without `id` creates one, a key result left out is deleted (its metric stays). A new `baseline` on a key result that has a value is refused (same value at the same `baseline_measured_at` is skipped): use `record_metric_value`.
 
@@ -172,7 +172,7 @@ Returns all insights (see "Paging the idea lists") with: id, title, summary, typ
 | experiment, external_ref | No | dict, str | Draft measure-first block, import reference (as on opportunities) |
 
 **update_insight(slug, ...)**
-All create params + `status`, `weight`, `emoji`, `add_*_slugs`, `remove_*_slugs`, `related_insight_slugs`
+All create params + `status`, `weight`, `emoji`, `add_*_slugs`, `remove_*_slugs`, `related_insight_slugs`. `add_tag_names` / `remove_tag_names` add or remove tags and keep the others (see "Tags" in platform.md); the result has `tag_names`.
 
 **delete_insight(slug)**
 
@@ -221,7 +221,8 @@ One call sets everything: an unknown status, insight, journey, source or task sl
 | remove_source_slugs | list[str] | Remove from linked sources |
 | interaction_slugs / add_interaction_slugs / remove_interaction_slugs | list[str] | Replace / add / remove linked journeys and steps (response carries `interaction_slugs`) |
 | add_task_slugs / remove_task_slugs | list[str] | Link / unlink tasks (see "Linking tasks") |
-| tag_names | list[str] | Set tags |
+| tag_names | list[str] | Set tags (replaces the set) |
+| add_tag_names / remove_tag_names | list[str] | Add or remove tags, keep the others; the result has `tag_names` |
 | window_start, window_end | str | Time window (`YYYY-MM-DD`, `""` clears); the journey roadmap checks versions against it |
 | manual_human_hours, manual_agent_hours | float | Total effort set by hand, in hours of people and of agents; replaces the figure of the `effort` level when the roadmap sums up remaining effort. `clear_manual_effort=true` removes both |
 | on_roadmap | bool | `true` makes the opportunity a row of its own on the roadmap (`get_roadmap` item of `kind` "opportunity"), `false` removes it, also with a window. Stored null = automatic: a row while it has a window that has not ended |
@@ -250,7 +251,7 @@ Removes one attached mock (`id` from `get_solution`'s `mocks`). The cover image 
 Approves a mock (`decision="approve"`) or sends it back (`decision="redraw"`, `note` required: what to change). Needs a person's sign-in; Stella's agents do not review. Only that mock changes. An approved mock is the target of the coding tasks linked to the solution: their prompts list it and `get_task_attachments` returns it (`source: "solution_mock"`). `get_solution` shows each mock's `status` (`proposed`, `approved`, `redraw`; the cover image is `cover`), `note`, `reviewed_by`, `reviewed_at` and `reviews`.
 
 **generate_solution_mock(slug, page=None, state=None, cap_usd=None, connector_id=None)**
-Has Stella generate a mock-up for the solution from its text and the repository's design context: a static HTML page (published as an artifact) rendered to a PNG that is attached as a `proposed` mock labelled by `page` and `state`. Leave `page` and `state` out to let the model choose; `cap_usd` lowers the spend cap of this mock (the result's `max_cap_usd` is the limit). Runs in the background: the result carries `task_slug`; read the outcome with `get_task` (`results.mock`, `results.artifact`, `results.cost_usd`, or the error and its reason, with the solution unchanged). Every run adds a mock and replaces none. Refused while another generation of the solution runs and for a project without a repository connector.
+Has the project's coding agent generate a mock-up for the solution in one agent run: it builds the page from the repository's own components and design context, screenshots it and Stella attaches the PNG as a `proposed` mock labelled by `page` and `state` (HTML the run hands over is published as an artifact). Leave `page` and `state` out to let the agent choose; `cap_usd` lowers the spend cap of this mock (the result's `max_cap_usd` is the limit; a run above it attaches nothing). Runs in the background: the result carries `task_slug`, and `worker` with `warnings` when no machine is there to take the run yet; read the outcome with `get_task` (`results.mock`, `results.artifact`, `results.run_id`, `results.cost_usd`, or the error and its reason, with the solution unchanged). Every run adds a mock and replaces none. Refused while another generation of the solution runs, for a project without a repository connector, and when no agent of the project can run code on that repository.
 
 **create_solution()**
 | Parameter | Required | Type | Description |
@@ -292,7 +293,8 @@ A solution's insights are its direct insights plus the insights of its linked op
 | remove_insight_slugs | list[str] | Remove direct insights (an opportunity's insights stay while the opportunity is linked) |
 | interaction_slugs / add_interaction_slugs / remove_interaction_slugs | list[str] | Replace / add / remove linked journeys and steps (response carries `interaction_slugs`; an unknown slug refuses the call and writes nothing) |
 | add_task_slugs / remove_task_slugs | list[str] | Link / unlink tasks (see "Linking tasks") |
-| tag_names | list[str] | Set tags |
+| tag_names | list[str] | Set tags (replaces the set) |
+| add_tag_names / remove_tag_names | list[str] | Add or remove tags, keep the others; the result has `tag_names` |
 | experiment | dict | Replace the draft measure-first block |
 | external_ref | str | Set the import reference |
 
@@ -371,7 +373,7 @@ Filter by `status`: "open", "decided", "deferred"
 | additional_properties | No | dict | Type-specific properties |
 
 **update_decision(project_key, slug, ...)**
-All create params + `add_*_slugs` / `remove_*_slugs` for all M2M fields (opportunity, insight, chosen_solution, rejected_solution).
+All create params + `add_*_slugs` / `remove_*_slugs` for all M2M fields (opportunity, insight, chosen_solution, rejected_solution). `add_tag_names` / `remove_tag_names` add or remove tags and keep the others (see "Tags" in platform.md); the result has `tag_names`.
 
 **create_decision_board(project_key, decision_slugs, title?, share?, expires_at?, metadata?)**
 Creates a shareable decision board presentation. Returns: `{ board_id, board_slug, title, share_url, token }`

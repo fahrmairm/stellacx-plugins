@@ -46,7 +46,7 @@ while page["next_offset"] is not None:
 ```
 
 **update_source(slug, ...)**
-All create_source params except `connector_type`. Supports `connector_config` for partial updates (merges with existing config). `account_slug=""` clears the account; `participant_slugs` / `participant_emails` replace the participants (`[]` clears), `add_participant_slugs` / `remove_participant_slugs` change them. A new account keeps the participants, so they must be its members too. `store_description_as_file=True` converts an existing description-only text source (no connector, media type empty/`text`/`text/plain`) into a file-backed `.txt` in place (STE-2931): same slug, account and participants, the text stays in `description`, the result adds `connector_type`, `file_path`, `media_type`; other sources are refused unchanged.
+All create_source params except `connector_type`. Supports `connector_config` for partial updates (merges with existing config). `account_slug=""` clears the account; `participant_slugs` / `participant_emails` replace the participants (`[]` clears), `add_participant_slugs` / `remove_participant_slugs` change them. A new account keeps the participants, so they must be its members too. `store_description_as_file=True` converts an existing description-only text source (no connector, media type empty/`text`/`text/plain`) into a file-backed `.txt` in place (STE-2931): same slug, account and participants, the text stays in `description`, the result adds `connector_type`, `file_path`, `media_type`; other sources are refused unchanged. `add_tag_names` / `remove_tag_names` add or remove tags and keep the others (see "Tags" in platform.md); the result has `tag_names`.
 
 ```python
 # Update source URL (connector_config merges with existing)
@@ -332,7 +332,7 @@ Returns customers with: id (slug), name, display_name, email, phone, linkedin_ur
 Customer slugs use format `C-{number}` (e.g., `C-42`).
 
 **update_customer(project_key, slug, ...)**
-All create params. Partial updates supported.
+All create params. Partial updates supported. `add_tag_names` / `remove_tag_names` add or remove tags and keep the others (see "Tags" in platform.md); the result has `tag_names`.
 
 **delete_customer(project_key, slug)**
 
