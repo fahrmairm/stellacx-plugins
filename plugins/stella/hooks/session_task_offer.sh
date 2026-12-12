@@ -46,8 +46,9 @@ esac
 ask='"Should I create and link a new Stella task for this session?"'
 skip="If the user's request carries a \`stella-task:\` marker or asks you to work on an existing Stella task (a slug such as STE-123), follow that and do not offer a new task."
 when="Otherwise, right before your first change to code or files in this session (not for questions, reviews or read-only exploration), ask the user once: $ask"
+attach="If the request came with a screenshot, image or other file (a pasted image has a local path), put it on the task: upload each with request_upload_url and pass the ids to create_task as attachment_upload_ids."
 followup="A code change you file for later (a follow-up task you do not claim now) is a coding task too: create_task(..., estimate=<XS, S, M or L>, coding=true, dispatch=false), never a plain task, so whoever is assigned later gets a coding activity."
-after="If they say no, do not ask again in this session. $followup If the Stella MCP tools are not available, skip all of this."
+after="$attach If they say no, do not ask again in this session. $followup If the Stella MCP tools are not available, skip all of this."
 
 project_key=""
 if command -v stella >/dev/null 2>&1; then

@@ -1,7 +1,7 @@
 <!-- stella-skill-file: scope=mcp:write -->
-# Check scripts: a done-check without a model
+# Check scripts: a custom check without a model
 
-A coding task's done-check is woken daily, after each production deploy and at window end (`references/lifecycle.md`). Each wake is a full agent run, although most done-checks are one request and a comparison. A **check script** does that part instead: the local helper runs it in a sandbox before the model starts, and when its answer settles the wake, the run ends with no model call (STE-2781).
+A coding task's custom check after deploy (`results.verification`, only when an acceptance criterion can only be read in production) is woken daily, after each production deploy and at window end (`references/lifecycle.md`). Each wake is a full agent run, although most custom checks are one request and a comparison. A **check script** does that part instead: the local helper runs it in a sandbox before the model starts, and when its answer settles the wake, the run ends with no model call (STE-2781).
 
 ## When to add one
 
@@ -13,7 +13,7 @@ A script never decides an outcome on its own: Stella applies the block's rules t
 
 - A file under **`.stella/checks/`** in the task's repository, **executable** (`chmod +x`, with a shebang), **committed in the task's own pull request** next to the change it checks.
 - The helper runs the file as committed at the **live commit** (the merge sha that is Online): an uncommitted, modified or untracked file is refused. Only a reviewed, merged pull request can change what runs; Stella stores only the path.
-- Name it in the block **before the window opens**, together with the rest of the done-check:
+- Name it in the `results.verification` block **before the window opens**, together with the rest of the custom check:
   `"check": {"script": ".stella/checks/<name>", "timeout_seconds": 120}` (`timeout_seconds` 1 to 600, the default 120). The path must be relative, under `.stella/checks/`, without `.` or `..` parts. While the phase is `verifying`, `update_task` keeps the stored `check`, so the verifying agent cannot change its own check mid-window; a person can change it.
 - The example `.stella/checks/mcp_tool_accepts.py` in Stella's own repository asks Stella's MCP server whether a tool accepts a parameter. Copy it and change its two constants for a check of that kind.
 
@@ -27,8 +27,8 @@ Exit with code 0 and print exactly one JSON object:
  "kill": {"verdict": "refuted", "reason": "..."}, "note": "one line for the run and the agent"}
 ```
 
-- `status`: `pass` (the done-check holds), `fail` (it does not) or `escalate` (the script cannot tell: let the agent look).
-- `reading`: what `experiment_record_reading` takes. `values` has at least one of `primary`, `guardrails` (`{id: value}`, the ids of the block's guardrails) or `diagnostics`; `measured_at` with a time zone; `source` saying where it was measured. Send a reading with every `pass` and `fail`.
+- `status`: `pass` (the custom check holds), `fail` (it does not) or `escalate` (the script cannot tell: let the agent look).
+- `reading`: what `verification_record_reading` takes. `values` has at least one of `primary`, `guardrails` (`{id: value}`, the ids of the block's guardrails, if it has any; a guardrail is optional) or `diagnostics`; `measured_at` with a time zone; `source` saying where it was measured. Send a reading with every `pass` and `fail`.
 - `kill` (optional, only with `fail`): the early-kill rule fired. `verdict` is `refuted` or `guardrail_breach`.
 - `note` (optional): one line.
 
@@ -58,8 +58,8 @@ The script runs on the helper of the task's local runtime (never on the Stella s
 
 ## The agent fallback
 
-Whenever the script does not settle the wake (it escalates, fails, crashes, times out, is refused; or the runtime is a server or cloud runtime, or the helper is too old to run scripts), the agent is woken as before. Its prompt names the script and carries its output, fenced as data. It takes the reading itself, may run the script, and acts on the block as usual. So a check script is never the only way a done-check gets read: keep the block's instructions complete for the agent too.
+Whenever the script does not settle the wake (it escalates, fails, crashes, times out, is refused; or the runtime is a server or cloud runtime, or the helper is too old to run scripts), the agent is woken as before. Its prompt names the script and carries its output, fenced as data. It takes the reading itself, may run the script, and acts on the block as usual. So a check script is never the only way a custom check gets read: keep the block's instructions complete for the agent too.
 
 ## A data check (row counts per dataset)
 
-For a change that loads data, the script counts rows through a read-only endpoint or query and reports one guardrail per dataset slug, each registered with a `floor` (`{"id": "reach-annex-xvii", "floor": 110}`): `{"status": "pass", "reading": {"values": {"primary": 118, "guardrails": {"reach-annex-xvii": 118}}, "measured_at": "…", "source": "GET /api/reference-data/counts"}}`. Never put a credential in the script; use a public or read-only endpoint. When the script cannot run (`get_task` → `results.experiment.check_summary.check_script.reasons`: a person's task, no repository connector), record the same reading with `experiment_record_reading`. On a task that already closed Online, each reading is judged at once (`judged_now: true`): a pass verifies the done-check without reopening the task.
+For a change that loads data (its acceptance criterion is the row count in production), the script counts rows through a read-only endpoint or query and reports one guardrail per dataset slug, each registered with a `floor` (`{"id": "reach-annex-xvii", "floor": 110}`): `{"status": "pass", "reading": {"values": {"primary": 118, "guardrails": {"reach-annex-xvii": 118}}, "measured_at": "…", "source": "GET /api/reference-data/counts"}}`. Never put a credential in the script; use a public or read-only endpoint. When the script cannot run (`get_task` → `results.verification.check_summary.check_script.reasons`: a person's task, no repository connector), record the same reading with `verification_record_reading`. On a task that already closed Online, each reading is judged at once (`judged_now: true`): a pass verifies the custom check without reopening the task.

@@ -1,6 +1,6 @@
 # Example registrations
 
-## Product KPI (kind 2): trial signups from the pricing page
+## Experiment (product KPI): trial signups from the pricing page
 
 Goal "Grow self-serve trials", metric `trial_signup_rate` (signups / pricing page visitors, weekly). The baseline was measured over the 4 weeks before registration.
 
@@ -26,25 +26,21 @@ Goal "Grow self-serve trials", metric `trial_signup_rate` (signups / pricing pag
 
 Flow: register it (`experiment_registration.complete: true`), publish the page, then call `experiment_start_window(started_at=<publish time>)`. Record readings weekly with `experiment_record_reading`, and call `experiment_set_outcome` after 21 days.
 
-## Technical metric (kind 1): checkout API latency
+## Custom check (verification): checkout API latency
+
+A coding task's acceptance criterion says "checkout p95 under 600 ms with the tax cache". It can only be read in production, so the task registers a custom check after deploy. It is a criterion, not a hypothesis: no `hypothesis`, no `hypothesis_insight`, no verdict as evidence. The task is an M, so the window is at most 3 days. The guardrail is optional; this one is kept because the cache could serve stale tax rates.
 
 ```json
-"experiment": {
-  "kind": "technical",
-  "hypothesis": "If the checkout API caches tax rates, its p95 falls from 890 ms to 600 ms, because 70% of the time is the tax lookup",
-  "hypothesis_insight": "ACME-15",
-  "primary": {"metric": "checkout_api_p95_ms", "direction": "lower", "baseline": 890,
-              "baseline_window": "7 days before registration", "baseline_source": "APM dashboard",
-              "target": 600, "kill": 950},
-  "guardrails": [{"id": "checkout_5xx_ratio", "metric": "checkout 5xx share", "direction": "lower",
-                  "baseline": 0.002, "tolerance_kind": "ceiling", "ceiling": 0.004},
-                 {"id": "tax_mismatch_count", "metric": "orders with a wrong tax amount", "direction": "lower",
+"verification": {
+  "primary": {"metric": "checkout_api_p95_ms", "direction": "lower",
+              "target": "at most 600 ms", "kill": "over 950 ms"},
+  "guardrails": [{"id": "tax_mismatch_count", "metric": "orders with a wrong tax amount", "direction": "lower",
                   "baseline": 0, "tolerance_kind": "failure_count_ceiling", "failure_count_ceiling": 0}],
-  "window": {"length_days": 7},
+  "window": {"length_days": 3},
   "max_fix_rounds": 2,
   "flag": {"name": "checkout_tax_cache", "how_to_disable": "turn the flag off"},
   "amendments": []
 }
 ```
 
-On a coding task with a repository, the window opens when the PR is Online and the agent records the readings. Otherwise, open it yourself with `experiment_start_window` after the deploy.
+Register it with `update_task(results={"verification": {...}})` before the merge. The window opens when the PR is Online; the implementing agent (or a check script) records readings with `verification_record_reading` and decides with `verification_set_outcome`. With a reading and no kill signal, Stella verifies it at window end by itself. Without the latency criterion this task would have no block at all: the standard check after deploy (Online plus the post-deploy health snapshot) is enough.

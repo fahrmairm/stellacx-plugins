@@ -189,6 +189,6 @@ experiment_set_outcome(project_key="STE", slug="STE-<task>", outcome="verified",
 # 7. If the verdict changes the plan: create_decision(...)
 ```
 
-Do not write `phase` or `verdict` with `update_task`: the outcome tools set them and act on them. The full loop for people new to Stella is the `verified-improvement-loop` skill.
+Do not write `phase` or `verdict` with `update_task`: the outcome tools set them and act on them. A coding task's own acceptance criterion that can only be read in production is not an experiment: register it as a custom check under `results.verification` on that task and use `verification_record_reading` / `verification_set_outcome` (most coding tasks need none; the standard check after deploy covers them). The full loop for people new to Stella is the `verified-improvement-loop` skill.
 
 Gaps (as of 2026-11-25): baseline, kill threshold and guardrails have no Metric fields; they stay in `results.experiment`. Attach an assumption (`theory` insight) to the solution under test with `create_solution(insight_slugs=[...])` or `update_solution(add_insight_slugs=[...])`. `get_solution` returns `task_slugs`, so tasks linked to a solution are visible via MCP.

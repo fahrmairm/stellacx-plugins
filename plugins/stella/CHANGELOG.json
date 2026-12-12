@@ -1,6 +1,13 @@
 {
   "versions": [
     {
+      "version": "0.6.4",
+      "date": "2026-12-12",
+      "changes": [
+        "When Claude files a Stella task from a request that came with a screenshot or file, it attaches them to the task (create_task attachment_upload_ids)."
+      ]
+    },
+    {
       "version": "0.6.3",
       "date": "2026-12-07",
       "changes": [

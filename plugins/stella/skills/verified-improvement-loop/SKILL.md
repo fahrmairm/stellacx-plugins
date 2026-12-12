@@ -40,7 +40,7 @@ Look for where the KPI is lost, and use evidence rather than opinion:
 - `get_touchpoints(project_key)` / `get_interactions(project_key)` for the step of the journey where people drop off;
 - `get_analytics_signals` / `query_analytics_events` when the project tracks events.
 
-Write the weak spot as a hypothesis: **"If we <change>, <metric> moves from <baseline> to <target>, because <reason>."** A hypothesis lives on an insight or a solution, never on the task that makes the change: that task only carries a short done-check sized by its estimate (XS 1 h, S 24 h, M 72 h; `references/lifecycle.md`, "A task is not a hypothesis").
+Write the weak spot as a hypothesis: **"If we <change>, <metric> moves from <baseline> to <target>, because <reason>."** A hypothesis lives on an insight or a solution, never on the task that makes the change. That task is **verified** against its acceptance criteria by its coding activity, and it carries a custom check after deploy (`results.verification`) only when a criterion can only be read in production, capped by its estimate (XS 1 h, S 24 h, M 72 h; `references/lifecycle.md`, "A task is not a hypothesis").
 A change built to learn (it goes if the hypothesis fails) sets its kill threshold now, before the build, and its kill decision is due at the end of the window, the decide-by date (the `stella-methodology` skill, "Build to learn vs build to maintain").
 <!-- stella-skill: scope=mcp:write -->
 Store it as a theory insight with `create_insight(project_key, title=<hypothesis>, insight_type="theory", summary=...)`. Its slug becomes `hypothesis_insight`, and the verdict will land there as evidence.
@@ -80,8 +80,8 @@ Store it as a theory insight with `create_insight(project_key, title=<hypothesis
 ## Step 4: Make the change, then open the window
 
 - **A change you make yourself** (no repository in Stella): ship it, then call `experiment_start_window(project_key, slug, started_at=<ISO with tz when it went live>, note=...)`. The window cannot start before the registration or in the future. The phase becomes `verifying`, and `window.start` / `window.end` are set.
-- **A coding task** with a repository: Stella's pipeline opens the window by itself when the pull request is Online.
-- **A done-check a script can read** (an HTTP status, a field in an API answer, a tool that accepts a parameter): commit an executable check script under `.stella/checks/` in the task's pull request and name it in the block before the window opens, `"check": {"script": ".stella/checks/<name>"}`. Each verification wake then runs it first, in a sandbox, and ends without a model call when its answer settles the wake. `references/check-scripts.md` has the JSON contract, the sandbox limits and the agent fallback.
+- **A coding task** with a repository: Stella's pipeline opens the window by itself when the pull request is Online. The tasks that make the change are verified on their own: the standard check after deploy (Online plus the post-deploy health snapshot) for each, and a custom check (`verification_record_reading`, `verification_set_outcome`) only on a task with a criterion that can only be read in production. They close normally and are this experiment's predecessors.
+- **A custom check a script can read** (an HTTP status, a field in an API answer, a tool that accepts a parameter): commit an executable check script under `.stella/checks/` in the task's pull request and name it in the task's `results.verification` block before the window opens, `"check": {"script": ".stella/checks/<name>"}`. Each verification wake then runs it first, in a sandbox, and ends without a model call when its answer settles the wake. `references/check-scripts.md` has the JSON contract, the sandbox limits and the agent fallback.
 
 ## Step 5: Re-measure
 
@@ -110,8 +110,8 @@ When the project flag `experiment-review` is on and the block binds its metrics 
 
 ## Reference files
 
-- `references/lifecycle.md`: the three kinds of experiments, every phase, the kill and keep policy, and what Stella does on its own.
-- `references/examples.md`: two complete registrations (a product KPI and a technical metric).
+- `references/lifecycle.md`: experiment versus verification versus follow-up task, every phase, the kill and keep policy, and what Stella does on its own.
+- `references/examples.md`: an experiment registration (a product KPI) and a custom check (a coding task's latency criterion).
 <!-- stella-skill: scope=mcp:write -->
-- `references/check-scripts.md`: a check script that reads a done-check before the model starts (where it lives, its stdout contract, the sandbox).
+- `references/check-scripts.md`: a check script that reads a custom check before the model starts (where it lives, its stdout contract, the sandbox).
 <!-- /stella-skill -->

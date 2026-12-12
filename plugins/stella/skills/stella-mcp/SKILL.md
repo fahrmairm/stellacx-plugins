@@ -51,7 +51,7 @@ In the lists below, read tools are in the Get column or marked *(read)*; everyth
 | Entity | Get | Create | Update | Delete |
 |--------|-----|--------|--------|--------|
 | Goals | `get_goals` / `get_experiment_verdict` / `get_weekly_review` / `check_experiment_block` | `create_goal` | `update_goal` / `experiment_bind_metric` | `delete_goal` |
-| Metrics | `get_metrics` | `create_metric` / `record_metric_value` | `update_metric` / `update_metric_value` | `delete_metric` / `delete_metric_value` |
+| Metrics | `get_metrics` | `create_metric` / `record_metric_value` / `record_metric_values` | `update_metric` / `update_metric_value` | `delete_metric` / `delete_metric_value` |
 | Insights | `get_insights` | `create_insight` | `update_insight` | `delete_insight` |
 | Opportunities | `get_opportunities` / `get_opportunity` | `create_opportunity` | `update_opportunity` | `delete_opportunity` |
 | Solutions | `get_solutions` / `get_solution` | `create_solution` | `update_solution` | `delete_solution` |
@@ -90,6 +90,7 @@ that is a person's relationship (someone at a rival). People join an account as 
 - `resolve_repo_project` *(read)* - Which projects work on a git repository, from its origin remote (any member; offering a new task in a coding session: `create_task`, then `claim_task`)
 - `get_error_issues` / `get_error_issue` *(read)*, `update_error_issue` / `create_task_from_error_issue` *(write)* - Errors that Sentry SDKs report to the project's error-tracking connector, grouped into issues: list and read them (stack trace, recent events), resolve or ignore them, file a linked coding task whose deploy resolves the issue (see `references/tasks.md`)
 - Filing a code change for later: `create_task(..., estimate=..., coding=true, dispatch=false)`, never a plain task (Stella picks the coding activity from the estimate; see `references/tasks.md`)
+- Filing a task from a request that came with a screenshot or file: upload each with `request_upload_url` and pass the ids as `create_task(attachment_upload_ids=[...])`, so the task keeps what the person showed you
 - A task that needs a person's OK before anyone starts it: add `request_dispatch_ok=true` (not a sentence in the summary); it lands in their "Awaiting dispatch OK" queue and daily digest
 - `list_repo_connectors` / `get_repo_connector` *(read)* - Read how a project's GitHub repository connectors are set up (Builder+, see `references/platform.md`; `update_repo_connector` *(admin)* changes their PR pipeline settings such as `deploy_mode`)
 - `get_design_context` *(read)* - The repository's design system for mock-ups and UI work: tokens, every component with its parameters, UI rules, and the real source of single components (`sources`)
@@ -116,7 +117,7 @@ that is a person's relationship (someone at a rival). People join an account as 
 - `start_task` / `complete_task` / `fail_task` / `cancel_task` / `retry_task` / `reset_task_activity` *(write)* - Task state transitions (`reset_task_activity`: errored task back to ready, no run)
 - `rerun_failed_checks` *(write)* - Rerun a PR's failed CI jobs via the repo connector (no agent run, unlike `retry_task`)
 - `get_task_activities` / `get_task_statuses` *(read)* - Task metadata
-- `get_task_attachments` *(read)* / `create_task_attachment` *(write)* - Task deliverable and context attachments
+- `get_task_attachments` *(read)* / `create_task_attachment` *(write)* - Task deliverable and context attachments (on a new task: `create_task(attachment_upload_ids=...)`)
 - `get_task_input_requests` *(read)* / `respond_to_input_request` / `add_input_request_message` *(write)* - Task input requests
 - `agent_review_pr` *(write)* - Post a formal GitHub PR review (`COMMENT` / `REQUEST_CHANGES` / `APPROVE`, optional inline comments) as the `stellacx-bot[bot]` GitHub App and record it on the linked task (`mcp:write`; see `references/tasks.md`)
 
@@ -310,7 +311,7 @@ keys) attribute writes to the user named by `agent_email`, so pass it.
 
 ### 7. Metric values: one per `measured_at`, and timezones are required
 
-`record_metric_value` refuses a second value at the same `measured_at` (it never overwrites) and a `measured_at` without a timezone. To fix one wrong manual value (wrong number or wrong `measured_at`), use `update_metric_value` or `delete_metric_value` with a `reason`; never `delete_metric`, which drops the whole history. A metric assigned to a key result stays assigned only while that key result exists: `update_goal(key_results=[...])` replaces the key results, so assign experiment metrics to the goal (`goal_slug`) when the key results may still change.
+`record_metric_value` refuses a second value at the same `measured_at` (it never overwrites) and a `measured_at` without a timezone. To fix one wrong manual value (wrong number or wrong `measured_at`), use `update_metric_value` or `delete_metric_value` with a `reason`; never `delete_metric`, which drops the whole history. To load a metric's history (several past values), use `record_metric_values` once per metric: all items are stored or none. A metric assigned to a key result stays assigned only while that key result exists: `update_goal(key_results=[...])` replaces the key results, so assign experiment metrics to the goal (`goal_slug`) when the key results may still change.
 
 <!-- /stella-skill -->
 

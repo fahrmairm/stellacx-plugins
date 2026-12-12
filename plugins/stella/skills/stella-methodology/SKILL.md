@@ -92,18 +92,19 @@ If a field is unknown, the first task is to measure it.
 **Where the block lives:**
 - **On the opportunity or solution** as a draft, in `custom_fields.experiment`, written with `create_/update_opportunity(experiment=...)` or `create_/update_solution(experiment=...)`.
 - **On the experiment task** as the registration, in `results.experiment`. `create_task(task_activity_name="experiment", content_type="solution", content_slug=...)` copies the draft.
-- **Not on implement tasks.** "A task is not a hypothesis." An implement task carries only a done-check sized by its estimate: XS 1 h, S 24 h, M 72 h after Online. Stella clips a longer window to that cap unless `window.override_reason` says why. An L task is split first.
+- **Not on implement tasks.** "A task is not a hypothesis." An implement task is verified against its acceptance criteria by its coding activity, not tested as a claim. It carries a custom check after deploy (`results.verification`) only when one of its criteria can only be read in production, and that check is capped by its estimate: XS 1 h, S 24 h, M 72 h after Online. Stella clips a longer window to that cap unless `window.override_reason` says why. An L task is split first.
 
 **Source of truth.** This skill is Stella's generic method for every organization. A project can register its own playbook for the same flow; for example, project STE has the wiki playbook `signal-to-task`. A playbook adds that project's roles, approval gates, templates and routines, and where the two differ, the project playbook wins for that project. Neither copies the other: the playbook should point here for the method, and this skill points to the playbook for project practice. Before running the flow, check the project's playbooks in `skills/list`.
 
 ## Experiments in one paragraph
 
-Claims live in the funnel (insights, opportunities, solutions). Tests live in experiments. Metric definitions live once, with goals, key results and Metrics. An experiment pre-registers a hypothesis, a primary metric, a baseline, a target, a kill threshold, at least one guardrail and a window (default 7 days). It ends in a verdict of `supported`, `refuted`, `inconclusive` or `guardrail_breach`, and the verdict is written back as evidence on the tested insight. There are three kinds:
-- a **technical** check on one task (one revert can undo it, with a reading within days);
-- a **product** experiment on its own task (weeks of data, several tasks);
-- a **follow-up** with no threshold (no experiment).
+Claims live in the funnel (insights, opportunities, solutions). Tests live in experiments. Metric definitions live once, with goals, key results and Metrics. An experiment tests a claim on its **own task** (`results.experiment`, `kind: "product"`): it pre-registers a hypothesis, a primary metric, a baseline, a target, a kill threshold, at least one guardrail and a window (default 7 days). It ends in a verdict of `supported`, `refuted`, `inconclusive` or `guardrail_breach`, and the verdict is written back as evidence on the tested insight.
 
-Concepts, kinds, phases and the kill policy: `references/experiments.md`. The procedure: the `verified-improvement-loop` skill.
+Not everything after a deploy is an experiment:
+- **Verification** checks a coding task's acceptance criteria. Its coding activity declares it in three stages: before merge (tests, CI, review), the standard check after deploy (Online plus the post-deploy health snapshot, configured per project), and a **custom check after deploy** (`results.verification`) only when a criterion can only be read in production. It has no hypothesis, and most tasks have no custom check.
+- **A follow-up task** (cleanup, a backfill, a smoke check) measures nothing against a threshold: a normal task whose predecessor is the change task.
+
+Concepts, verification versus experiment, phases and the kill policy: `references/experiments.md`. The procedure: the `verified-improvement-loop` skill.
 
 ## Decisions, strategic fit and deferral
 
