@@ -60,13 +60,13 @@ Stella **nudges, never refuses**: `create_task`, `update_task` and `experiment_s
 4. Close the source task once its done-check passes.
 5. Comment on both tasks, each naming the other.
 
-**Kind-1 lifecycle:** `pre_registered`, `implementing`, `merged` (then Online), `verifying`, then one of `verified`, `fixing`, `kept_new_hypothesis` (becomes `kept`), `not_verified_followup` or `reverting` (ends as `reverted`).
+**Kind-1 lifecycle:** `pre_registered`, `implementing`, `merged` (then Online), `verifying`, then one of `verified`, `fixing`, `kept_new_hypothesis` (becomes `kept`), `kept_followup` or `reverting` (ends as `reverted`).
 - `pre_registered`: block complete (no dispatch without metric, direction, baseline, target, kill, at least one guardrail, window).
 - `verifying`: entered automatically when the PR is Online; the task stays open; window starts at `online_at`.
 - `verified`: target hit and all guardrails within tolerance; task closes done, verdict `supported`.
 - `fixing`: off target but not at kill and guardrails hold. The same agent opens a fix PR; the window restarts when it is Online. The agent gets at most 2 fix rounds (`max_fix_rounds`), then the next end-of-window verdict is final.
 - `kept_new_hypothesis`: still neutral (`inconclusive`) after the fix rounds. The agent proposes a new hypothesis with new pre-registered thresholds on a follow-up task; once registered, this task closes done as kept. No new registration within 3 days: the kill path runs (`reverting`).
-- `not_verified_followup`: the target was missed (`refuted` or `inconclusive`), but a person decides the change stays and a follow-up task carries the remaining work. The task closes done; no PR is started.
+- `kept_followup`: the target was missed (`refuted` or `inconclusive`), but a person decides the change stays and a follow-up task carries the remaining work. The task closes done; no PR is started.
 - `reverting -> reverted`: kill threshold hit or a guardrail breached. Flag off (if any), revert PR; closes done with verdict `refuted`, `guardrail_breach` or `inconclusive`. Without `"auto_revert": true` on the block (set by a person; default false) an agent, a check script or the computed verdict does not revert: it asks the task's decider, who reverts, fixes, verifies or keeps verifying.
 - **Phase `kept`:** after `kept_new_hypothesis`, once the new registration exists, the old task closes as `kept`. A change made without a repository (pricing, copy, an email, a process) has no PR to go Online, so its window is opened by hand when the change is live (`experiment_start_window`).
 - The step-by-step loop for people and outside organizations is the `verified-improvement-loop` skill (served over MCP and in the plugin).

@@ -197,6 +197,7 @@ Full details of one opportunity: description, scores, effort, custom_fields, com
 | tag_names | No | list[str] | Set tags (missing tags are created) |
 | source_slugs | No | list[str] | Link to sources |
 | interaction_slugs | No | list[str] | Link to journeys or journey steps (returned as `linked_interactions`) |
+| related_opportunity_slugs | No | list[str] | Link related opportunities of the project (symmetric) |
 | task_slugs | No | list[str] | Link tasks of the project (see "Linking tasks") |
 | mandatory | No | bool | Mandatory opportunity |
 | experiment, external_ref | No | dict, str | Draft measure-first block, import reference |
@@ -220,6 +221,7 @@ One call sets everything: an unknown status, insight, journey, source or task sl
 | add_source_slugs | list[str] | Add to linked sources |
 | remove_source_slugs | list[str] | Remove from linked sources |
 | interaction_slugs / add_interaction_slugs / remove_interaction_slugs | list[str] | Replace / add / remove linked journeys and steps (response carries `interaction_slugs`) |
+| related_opportunity_slugs / add_related_opportunity_slugs / remove_related_opportunity_slugs | list[str] | Replace (`[]` clears) / add / remove related opportunities; symmetric, both sides list each other in `related_opportunity_slugs`. Self-links and unknown slugs are refused. Record a duplicate or merge this way plus a closed status ("Merged" is an org-configured `declined`-type status, `upsert_status`) |
 | add_task_slugs / remove_task_slugs | list[str] | Link / unlink tasks (see "Linking tasks") |
 | tag_names | list[str] | Set tags (replaces the set) |
 | add_tag_names / remove_tag_names | list[str] | Add or remove tags, keep the others; the result has `tag_names` |

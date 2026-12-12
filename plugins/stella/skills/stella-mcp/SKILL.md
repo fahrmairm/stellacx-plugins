@@ -88,6 +88,7 @@ that is a person's relationship (someone at a rival). People join an account as 
 - `get_customer_journey_steps` *(read)* - Get journey interactions for a product
 - `get_source_actions` *(read)* / `execute_source_action` *(write)* - Connector action discovery and execution
 - `resolve_repo_project` *(read)* - Which projects work on a git repository, from its origin remote (any member; offering a new task in a coding session: `create_task`, then `claim_task`)
+- `get_error_issues` / `get_error_issue` *(read)*, `update_error_issue` / `create_task_from_error_issue` *(write)* - Errors that Sentry SDKs report to the project's error-tracking connector, grouped into issues: list and read them (stack trace, recent events), resolve or ignore them, file a linked coding task whose deploy resolves the issue (see `references/tasks.md`)
 - Filing a code change for later: `create_task(..., estimate=..., coding=true, dispatch=false)`, never a plain task (Stella picks the coding activity from the estimate; see `references/tasks.md`)
 - A task that needs a person's OK before anyone starts it: add `request_dispatch_ok=true` (not a sentence in the summary); it lands in their "Awaiting dispatch OK" queue and daily digest
 - `list_repo_connectors` / `get_repo_connector` *(read)* - Read how a project's GitHub repository connectors are set up (Builder+, see `references/platform.md`; `update_repo_connector` *(admin)* changes their PR pipeline settings such as `deploy_mode`)

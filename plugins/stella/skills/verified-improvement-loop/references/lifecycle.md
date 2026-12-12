@@ -61,14 +61,14 @@ After registration, `primary`, `guardrails`, `window` and `outcomes` stay as reg
 
 ## Phases
 
-`pre_registered` → `implementing` → `merged` → `verifying` → `verified` | `fixing` | `kept_new_hypothesis` → `kept` | `not_verified_followup` | `reverting` → `reverted`
+`pre_registered` → `implementing` → `merged` → `verifying` → `verified` | `fixing` | `kept_new_hypothesis` → `kept` | `kept_followup` | `reverting` → `reverted`
 
 - `implementing` and `merged` happen only on coding tasks, through the pull request pipeline.
 - `verifying`: the window is open (`window.start`, `window.end` = start + `length_days`). On a coding task it opens when the PR is Online. On any other task it opens with `experiment_start_window`.
 - `fixing`: off target but not at kill, guardrails hold. The change is adjusted, and the window restarts when the adjusted change is live. At most `max_fix_rounds` (default **2**) rounds. After that, the verdict at the end of the window is final. If the fix ships, or already shipped, through another task, pass `fix_task` (that task's slug or its pull request URL) to `experiment_set_outcome`: no fix PR round starts on this task, and the window restarts from that PR's `online_at` once it is Online (right away when it already is). It still uses a fix round.
 - `kept_new_hypothesis`: still neutral after the fix rounds (verdict `inconclusive`). A follow-up task must register a new hypothesis, with new thresholds, within **3 days**. Otherwise the kill path runs.
 - `kept`: the follow-up's registration is complete, and Stella closes the old task as kept.
-- `not_verified_followup`: the target was missed (verdict `refuted` or `inconclusive`), but a person decides the change stays and the remaining work goes to another task (`follow_up_task`, required). The task closes as done; no fix or revert PR is started.
+- `kept_followup`: the target was missed (verdict `refuted` or `inconclusive`), but a person decides the change stays and the remaining work goes to another task (`follow_up_task`, required). The task closes as done; no fix or revert PR is started.
 - `reverting` → `reverted`: the kill threshold was hit or a guardrail broke. The change is undone (flag off, revert PR, or by hand), then the task closes. Reverting is opt-in for automatic deciders (STE-2981): an agent's `reverting`, a check script's kill and the computed verdict's kill only ask the task's decider (a revert-decision gate; the change stays live) unless a person set `"auto_revert": true` on the block. A person's own `reverting` always reverts. Say in the learning whether something unrelated (an outage, an incident) could explain the breach. A verdict that turns out wrong (an outage made the reading) is overturned with `experiment_set_outcome(outcome="verified", learning=<why>)` by the task owner or a project admin while the revert PR has not merged: the revert run is cancelled, the flag goes back on, the removal task is cancelled and the task closes as verified.
 - `verified`: target hit with all guardrails within tolerance. The task closes as done.
 

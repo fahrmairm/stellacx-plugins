@@ -180,7 +180,7 @@ experiment_record_reading(project_key="STE", slug="STE-<task>",
                           values={"primary": 0.0015, "guardrails": {"origin_p95_ms": 910}},
                           measured_at="2026-12-04T09:00:00+01:00", source="cloudflare zone analytics")
 
-# 6. Verdict: verified | fixing | kept_new_hypothesis | not_verified_followup (+ follow_up_task) |
+# 6. Verdict: verified | fixing | kept_new_hypothesis | kept_followup (+ follow_up_task) |
 #    reverting (+ verdict). Posts a comment and
 #    writes evidence on hypothesis_insight (+ if supported, - if refuted).
 experiment_set_outcome(project_key="STE", slug="STE-<task>", outcome="verified",
