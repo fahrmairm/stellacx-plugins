@@ -53,7 +53,7 @@ Store it as a theory insight with `create_insight(project_key, title=<hypothesis
 2. Register the block with `update_task(project_key, slug, results={"experiment": {...}})`. Send the **whole** object every time, because `results` is merged one key deep. Use the template below; `references/examples.md` has two filled-in ones.
 3. Read `experiment_registration` in the response:
    - `complete: false`: `missing` lists what is left (`primary.metric`, `primary.direction`, `primary.baseline`, `primary.target`, `primary.kill`, a guardrail with a tolerance, `window.length_days`). Fill it in and send the block again. Incomplete blocks are stored as drafts.
-   - `complete: true`: Stella stamped `registered_at`. From now on, do not change `primary`, `guardrails`, `window` or the outcomes. A real correction before the change goes live goes into `amendments` with a reason.
+   - `complete: true`: Stella stamped `registered_at`. From now on, do not change `primary`, `guardrails`, `window` or the outcomes. A real correction before the window opens is a dated amendment that a project admin makes with `amend_experiment_registration(slug, changes, reason)`; agents ask a person. After the window opened, register the corrected hypothesis on a follow-up task (`kept_new_hypothesis`).
 
 ```json
 "experiment": {
@@ -66,8 +66,7 @@ Store it as a theory insight with `create_insight(project_key, title=<hypothesis
   "guardrails": [{"id": "refund_rate", "metric": "refund rate", "direction": "lower",
                   "baseline": 0.03, "tolerance_kind": "ceiling", "ceiling": 0.05}],
   "window": {"length_days": 14},
-  "max_fix_rounds": 2,
-  "amendments": []
+  "max_fix_rounds": 2
 }
 ```
 

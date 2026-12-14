@@ -78,7 +78,7 @@ Task payloads are compact by default and omit `description` and `results` unless
   "flag": {"name": null, "how_to_disable": "..."},
   "phase": "pre_registered",
   "registered_at": "<ISO timestamp with offset>",
-  "amendments": [{"at": "<ISO>", "what": "...", "why": "..."}],
+  "amendments": [{"at": "<ISO>", "what": ["primary"], "why": "...", "by": "...", "before": {}, "after": {}}],
   "result": {"after": null, "measured_at": null, "guardrails_after": {}, "readings": []},
   "verdict": null,
   "learning": null,
@@ -86,7 +86,7 @@ Task payloads are compact by default and omit `description` and `results` unless
   "removal_task": null
 }
 ```
-Notes on the block (spec: wiki STE-1524): `phase` carries the lifecycle (`pre_registered -> implementing -> merged -> online -> verifying -> verified | fixing | kept_new_hypothesis | reverting -> reverted`; Stella writes it). Registration is not edited: changes before work starts go into `amendments` with a reason; after merge nothing in `primary`, `guardrails`, `window` or `outcomes` may change. Default `window.length_days` is 7. `removal_task` is the slug of the removal task Stella files on a kill (due in 14 days). `kind` is `product`: the block lives on its own experiment task, with the implementation tasks as predecessors. A custom check on a coding task has the same shape under `results.verification`, without `kind`, `hypothesis` and `hypothesis_insight`.
+Notes on the block (spec: wiki STE-1524): `phase` carries the lifecycle (`pre_registered -> implementing -> merged -> online -> verifying -> verified | fixing | kept_new_hypothesis | reverting -> reverted`; Stella writes it). Registration is not edited: Stella keeps a copy of the goalposts (`registered_goalposts`) that every verdict reads, and a correction before the window opens is a dated amendment a project admin makes with `amend_experiment_registration(slug, changes, reason)` (agents are refused; Stella appends it to `amendments`); after the window opens nothing in `primary`, `guardrails`, `window` or `outcomes` may change. Default `window.length_days` is 7. `removal_task` is the slug of the removal task Stella files on a kill (due in 14 days). `kind` is `product`: the block lives on its own experiment task, with the implementation tasks as predecessors. A custom check on a coding task has the same shape under `results.verification`, without `kind`, `hypothesis` and `hypothesis_insight`.
 
 **Verification tools (ADR 0005, STE-4355).** A coding task (quickfix / implement / implement_solution) that is not an experiment verifies its change: its custom check after deploy, only when an acceptance criterion can only be read in production, lives in `results.verification`. Read, restart and decide it with `verification_record_reading`, `verification_start_window` and `verification_set_outcome` (same parameters as the `experiment_*` tools; outcomes `verified`, `fixing`, `reverting`, `kept_followup`). They refuse an experiment task, and the `experiment_*` tools on a verification still work for this release with a `warnings` entry naming the new tool. `update_task` stores a block under the key the task already holds it under (a `results.experiment` sent for a coding task goes to `verification`, with a warning) and refuses the block under two keys in one call. `experiment_bind_metric` binds either block; `get_experiment_verdict` on a coding task warns and points to `get_task(fields=["results.verification"])`.
 

@@ -75,7 +75,7 @@ Targets, kills and `bound` may be text such as "at most 979 ms" or "under 0.2%" 
 - reports `experiment_registration` (`complete`, `missing`) on every `update_task` that sends the block;
 - refuses to dispatch a **coding** task whose custom check is incomplete. It waits behind an `experiment_registration` gate that names the missing fields. A coding task without a block is dispatched as usual.
 
-After registration, `primary`, `guardrails`, `window` and `outcomes` stay as registered. Corrections made before the change goes live go into `amendments`: `[{"at": "<ISO>", "what": "...", "why": "..."}]`.
+After registration, `primary`, `guardrails`, `window` and `outcomes` stay as registered. The verdict reads the copy Stella takes at registration (`registered_goalposts`). A correction before the window opens is a dated amendment that only a project admin makes, with a reason: `amend_experiment_registration(slug, changes, reason)` updates the block and the copy and appends `{at, what, why, by, before, after}` to `amendments` (Stella writes that list). It is refused once the window opened or a verdict is stored: register the corrected hypothesis on a follow-up task (`kept_new_hypothesis`). A custom check (`results.verification`) has no amendment: fix it with `update_task` before its window opens.
 
 ## Phases
 

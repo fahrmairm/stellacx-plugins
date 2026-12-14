@@ -19,8 +19,7 @@ Goal "Grow self-serve trials", metric `trial_signup_rate` (signups / pricing pag
                   "baseline": 12, "tolerance_kind": "max_ratio", "tolerance_value": 1.25}],
   "window": {"length_days": 21},
   "max_fix_rounds": 2,
-  "flag": {"name": null, "how_to_disable": "restore the previous pricing page version in the CMS"},
-  "amendments": []
+  "flag": {"name": null, "how_to_disable": "restore the previous pricing page version in the CMS"}
 }
 ```
 
@@ -38,8 +37,7 @@ A coding task's acceptance criterion says "checkout p95 under 600 ms with the ta
                   "baseline": 0, "tolerance_kind": "failure_count_ceiling", "failure_count_ceiling": 0}],
   "window": {"length_days": 3},
   "max_fix_rounds": 2,
-  "flag": {"name": "checkout_tax_cache", "how_to_disable": "turn the flag off"},
-  "amendments": []
+  "flag": {"name": "checkout_tax_cache", "how_to_disable": "turn the flag off"}
 }
 ```
 
