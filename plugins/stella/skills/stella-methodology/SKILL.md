@@ -90,8 +90,8 @@ Full procedure and checklist: `references/idea_flow.md`.
 If a field is unknown, the first task is to measure it.
 
 **Where the block lives:**
-- **On the opportunity or solution** as a draft, in `custom_fields.experiment`, written with `create_/update_opportunity(experiment=...)` or `create_/update_solution(experiment=...)`.
-- **On the experiment task** as the registration, in `results.experiment`. `create_task(task_activity_name="experiment", content_type="solution", content_slug=...)` copies the draft.
+- **On the opportunity or solution** as text: a "Proposed measurement" section of its description. Ideas carry no structured block (ADR 0006); the idea tools refuse `experiment`.
+- **On the experiment task** as the registration, in `results.experiment`: `create_task(task_activity_name="experiment", experiment={...}, content_type="solution", content_slug=...)`, checked first with `check_experiment_block`.
 - **Not on implement tasks.** "A task is not a hypothesis." An implement task is verified against its acceptance criteria by its coding activity, not tested as a claim. It carries a custom check after deploy (`results.verification`) only when one of its criteria can only be read in production, and that check is capped by its estimate: XS 1 h, S 24 h, M 72 h after Online. Stella clips a longer window to that cap unless `window.override_reason` says why. An L task is split first.
 
 **Source of truth.** This skill is Stella's generic method for every organization. A project can register its own playbook for the same flow; for example, project STE has the wiki playbook `signal-to-task`. A playbook adds that project's roles, approval gates, templates and routines, and where the two differ, the project playbook wins for that project. Neither copies the other: the playbook should point here for the method, and this skill points to the playbook for project practice. Before running the flow, check the project's playbooks in `skills/list`.

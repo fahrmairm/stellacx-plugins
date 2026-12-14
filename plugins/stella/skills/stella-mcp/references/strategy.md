@@ -301,7 +301,7 @@ A solution's insights are its direct insights plus the insights of its linked op
 | add_task_slugs / remove_task_slugs | list[str] | Link / unlink tasks (see "Linking tasks") |
 | tag_names | list[str] | Set tags (replaces the set) |
 | add_tag_names / remove_tag_names | list[str] | Add or remove tags, keep the others; the result has `tag_names` |
-| experiment | dict | Replace the draft measure-first block |
+| experiment | dict | Refused (ADR 0006): write a proposed measurement into the description |
 | external_ref | str | Set the import reference |
 
 Mandatory direct insights must be validated before the solution can be approved.
@@ -310,11 +310,11 @@ Mandatory direct insights must be validated before the solution can be approved.
 
 A task has one **primary** link (its own `content_type` / `object_id`) and may have **additional** links to more opportunities or solutions (STE-2584). `task_slugs` on `get_opportunities` / `get_solutions` lists every linked task, `additional_task_slugs` the additional ones; `get_task` shows `linked_object` (primary) and `additional_links`. `task_slugs` on create and `add_task_slugs` on update set the primary link of a task without one and add an additional link to a task linked elsewhere (the existing link stays); `remove_task_slugs` deletes the additional link or clears the primary one. Responses carry `linked_tasks` (create) or `task_slugs` / `additional_task_slugs` (update). Refused, with nothing written: unknown or other-project slugs, a task whose activity does not accept the type (e.g. `quickfix` on an opportunity), unlinking a task whose activity needs its object (`implement_solution`, `quickfix`, `experiment`), unlinking a primary link while the task has additional links (move it with `update_task(content_type=..., content_slug=...)`), a slug in both lists, and a caller who may not change the task's definition. Adding a linked task or removing an unlinked one changes nothing.
 
-### Draft experiment on an idea (STE-2059)
+### Import reference on an idea (STE-2059)
 
-`create_`/`update_opportunity`, `create_`/`update_solution` and `create_`/`update_insight` take `experiment` (the shape of a task's `results.experiment`: primary metric/baseline/target/kill, guardrails with a tolerance, `window.length_days`) and `external_ref`. Both live in `custom_fields` (other keys are kept). An incomplete block is stored as a draft; responses and reads carry `experiment_registration` (`complete`, `missing`) when a block exists and `external_ref` when set; `include_custom_fields=true` adds `custom_fields`. Re-import: `get_solutions(external_ref="scratchpad:17")` (or `get_opportunities` / `get_insights`) finds the record; creating a second record with the same ref is refused. `create_task(task_activity_name="experiment", content_type="solution", content_slug=..., dispatch=false)` without `experiment` registers the solution's (complete) draft block.
+`create_`/`update_opportunity`, `create_`/`update_solution` and `create_`/`update_insight` take `external_ref`, stored in `custom_fields` (other keys are kept); reads carry `external_ref` when set and `include_custom_fields=true` adds `custom_fields`. Re-import: `get_solutions(external_ref="scratchpad:17")` (or `get_opportunities` / `get_insights`) finds the record; creating a second record with the same ref is refused. Ideas carry no experiment block (ADR 0006): `experiment` is refused. Write a proposed measurement into the description; an experiment runs on its own task, `create_task(task_activity_name="experiment", experiment={...}, content_type="solution", content_slug=..., dispatch=false)`.
 
-**check_experiment_block(experiment=None, experiments=None)** (read scope, writes nothing; STE-2275) returns the verdict a write would store: `{complete, missing, block}` for one block, or `total`, `complete` (count) and `items` (`{index, complete, missing, block}` or `{index, error}`) for up to 200. Same normalization and validator as the write path.
+**check_experiment_block(experiment=None, experiments=None)** (read scope, writes nothing; STE-2275) returns the verdict `create_task(task_activity_name="experiment")` applies: `{complete, missing, block}` for one block, or `total`, `complete` (count) and `items` (`{index, complete, missing, block}` or `{index, error}`) for up to 200. Same normalization and validator as the write path.
 
 **Dry run of an import:** one `check_experiment_block(experiments=[...])` call gives every record's verdict; `get_insights` / `get_opportunities` / `get_solutions(external_ref=...)` says whether each record exists (re-run: update it) or would be created. Nothing is written. Records whose parent the same import creates still get their verdict: the check needs no parent.
 
