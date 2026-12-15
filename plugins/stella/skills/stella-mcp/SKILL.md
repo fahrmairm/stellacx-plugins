@@ -53,8 +53,9 @@ In the lists below, read tools are in the Get column or marked *(read)*; everyth
 | Goals | `get_goals` / `get_experiment_verdict` / `get_weekly_review` / `check_experiment_block` | `create_goal` | `update_goal` / `experiment_bind_metric` | `delete_goal` |
 | Metrics | `get_metrics` | `create_metric` / `record_metric_value` / `record_metric_values` | `update_metric` / `update_metric_value` | `delete_metric` / `delete_metric_value` |
 | Insights | `get_insights` | `create_insight` | `update_insight` | `delete_insight` |
-| Opportunities | `get_opportunities` / `get_opportunity` | `create_opportunity` | `update_opportunity` | `delete_opportunity` |
+| Opportunities | `get_opportunities` / `get_opportunity` | `create_opportunity` | `update_opportunity` / `reframe_opportunity_as_solution` | `delete_opportunity` |
 | Solutions | `get_solutions` / `get_solution` | `create_solution` | `update_solution` | `delete_solution` |
+| Idea validation (validate tasks) | `get_task` (`results.validation`) | — (filed by Stella; backlog: `validation_file_backlog`, person) | `validation_record_triage` / `validation_link_evidence` / `validation_recommend` / `validation_decide` (person) | — |
 | Personas | `get_personas` | `create_persona` | `update_persona` | `delete_persona` |
 | Interactions | `get_interactions`, `get_journey_board` (board as rendered) | `create_interaction` / `create_journey` / `add_interaction_steps` | `update_interaction` (`pinned` pins a journey as a tab) / `update_interactions_bulk` | `delete_interaction` |
 | Touchpoints | `get_touchpoints` | `create_touchpoint` / `create_touchpoints_bulk` / `add_touchpoint_image(s)` | `update_touchpoint` | `delete_touchpoint` |
@@ -206,7 +207,7 @@ The full tool reference is split by area. Read the file for the area you work in
 
 | Read | When you work with |
 |------|--------------------|
-| `references/strategy.md` | goals, metrics (baselines, measurements), insights, opportunities, solutions, personas, decisions |
+| `references/strategy.md` | goals, metrics (baselines, measurements), insights, opportunities (reframing), solutions, idea validation (validate tasks), personas, decisions |
 | `references/journeys.md` | interactions and journeys, journey comparisons (variants), touchpoints |
 | `references/sources.md` | sources, evidence, references, source actions (connector metrics), content, customers |
 | `references/tasks.md` | tasks: lifecycle, coding tasks, attachments, input requests, change proposals, experiments, feature flags |

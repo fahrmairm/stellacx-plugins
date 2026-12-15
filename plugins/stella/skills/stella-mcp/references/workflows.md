@@ -140,6 +140,10 @@ create_solution(
     description="Implementation details...",
     opportunity_slugs=["STE-50"]
 )
+# Creating an opportunity or solution files its validate task "Validate: <title>" (ADR 0006,
+# where switched on). Its agent triages it, links evidence and recommends; a person decides with
+# validation_decide. See strategy.md "Idea validation". A solution-shaped opportunity is turned
+# into a solution with reframe_opportunity_as_solution(slug, problem_text="...").
 
 # 4b. Link an existing task to the opportunity (a task linked elsewhere keeps that
 #     primary link and gets an additional link here)

@@ -174,7 +174,7 @@ Returns all insights (see "Paging the idea lists") with: id, title, summary, typ
 | touchpoint_slugs | No | list[str] | Link to touchpoints |
 | source_slugs | No | list[str] | Link to sources |
 | tag_names | No | list[str] | Create/link tags |
-| experiment, external_ref | No | dict, str | Draft measure-first block, import reference (as on opportunities) |
+| external_ref | No | str | Import reference (as on opportunities); `experiment` is refused (ADR 0006) |
 
 **update_insight(slug, ...)**
 All create params + `status`, `weight`, `emoji`, `add_*_slugs`, `remove_*_slugs`, `related_insight_slugs`. `add_tag_names` / `remove_tag_names` add or remove tags and keep the others (see "Tags" in platform.md); the result has `tag_names`.
@@ -205,7 +205,7 @@ Full details of one opportunity: description, scores, effort, custom_fields, com
 | related_opportunity_slugs | No | list[str] | Link related opportunities of the project (symmetric) |
 | task_slugs | No | list[str] | Link tasks of the project (see "Linking tasks") |
 | mandatory | No | bool | Mandatory opportunity |
-| experiment, external_ref | No | dict, str | Draft measure-first block, import reference |
+| external_ref | No | str | Import reference; `experiment` is refused (ADR 0006): write a proposed measurement into the description |
 | window_start, window_end | No | str | Time window (`YYYY-MM-DD`) in which it can be used, e.g. a campaign; an end before the start is refused |
 
 One call sets everything: an unknown status, insight, journey, source or task slug refuses it and creates nothing.
@@ -236,6 +236,9 @@ One call sets everything: an unknown status, insight, journey, source or task sl
 | roadmap_rank, clear_roadmap_rank | int, bool | Place of the opportunity in the roadmap's order (1 is first; the other initiatives are renumbered); `get_roadmap` projects finishes in that order. Needs an opportunity that is a roadmap item of its own. `clear_roadmap_rank=true` unranks it. The response carries `rank` |
 
 **delete_opportunity(slug)**
+
+**reframe_opportunity_as_solution(slug, problem_slug=None, problem_text=None)**
+Turns an opportunity that names a change ("Edge-cache static assets") into a solution (ADR 0006). Pass exactly one of `problem_slug` (an open opportunity of the project, the problem it solves) or `problem_text` (a new opportunity; first line the title). The solution takes title, summary, description, tags, sources, insights, journeys and touchpoints, comments and attachments; effort becomes its complexity. The problem takes the value scores, the insights and sources, and goals, decisions and roadmap fields. Open tasks move to the solution (a validate task always). The original closes with a status of type `reframed` and `custom_fields.reframed_to`; `resolve_slug` on it answers with the solution. Returns `solution_slug`, `problem_slug`, `problem_created`, `moved_task_slugs`, `moved_comment_count` and `url`. Nothing is written when it is refused. The opportunity page's "Turn into solution" button does the same.
 
 ---
 
@@ -270,8 +273,7 @@ Has the project's coding agent generate a mock-up for the solution in one agent 
 | acceptance_criteria | No | str | Markdown acceptance criteria |
 | source_slugs | No | list[str] | Link to sources |
 | insight_slugs | No | list[str] | Link insights directly (evidence for the solution) |
-| experiment | No | dict | Draft measure-first block (see "Draft experiment on an idea") |
-| external_ref | No | str | Import reference, e.g. `scratchpad:17` |
+| external_ref | No | str | Import reference, e.g. `scratchpad:17`; `experiment` is refused (ADR 0006) |
 | task_slugs | No | list[str] | Link tasks of the project (see "Linking tasks") |
 | interaction_slugs | No | list[str] | Link to journeys or journey steps (returned as `linked_interactions`; an unknown slug refuses the call) |
 
@@ -322,6 +324,27 @@ A task has one **primary** link (its own `content_type` / `object_id`) and may h
 **delete_solution(slug)**
 
 ---
+
+## Idea validation (validate tasks)
+
+Every new opportunity and solution gets a task "Validate: <title>" with the `validate` activity (ADR 0006), while the project has validate tasks switched on (`validate-ideas`); find it in `get_opportunity` / `get_solution` `task_slugs`. The method (steps, who decides) is in the `stella-methodology` skill's idea flow. The task's status names its step: Triage, Reframed, Fast lane, Evidence, Needs decision, Waiting for experiment, Proposing solutions, Decided. Its facts are in `get_task(...).results.validation` (`triage`, `confidence_log`, `evidence`, `recommendation`, `decision`, `experiment_task`, `experiment_result`, `history`). The owner, the assignee or a project admin may record each step; the tools refuse a closed task and a step out of order.
+
+**validation_record_triage(slug, shape, size, value_customer, value_business, effort, confidence, reason, problem=None, desirability=None, viability=None, feasibility=None)**
+`shape` `problem` or `solution`; `size` `XS`/`S`/`M`/`L`; values and `confidence` 0–1; `effort` 0–5. On a solution-shaped opportunity, `problem` (one line, first line the title) names the problem it is reframed to; a solution's triage also rates the three DVF scores. The scores go to the idea. An XS or S idea at the project's confidence threshold (default 0.6) gets a coding task (not dispatched) and the validate task closes; any other goes on to Evidence. Once per task.
+
+**validation_link_evidence(slug, kind, evidence_slug, reason, confidence=None)**
+`kind` `insight`, `source` or `metric`. An insight or source is added to the idea; a metric is recorded on the task only. `confidence` (0–1) is appended to `confidence_log` and, on an opportunity, written to its `validation`. Refused before triage, after the fast lane and once decided.
+
+**validation_recommend(slug, outcome, reason, summary=None, experiment_draft=None, instrumentation=None)**
+`outcome` `go`, `needs_experiment`, `park` or `kill`. `needs_experiment` needs `experiment_draft`, a block `check_experiment_block` reports complete, and may name `instrumentation` (`{"title", "description", "size"}`), a coding task the experiment waits for. The task then waits at the gate `validation_decision`.
+
+**validation_decide(slug, outcome, note=None)**
+A person's call (the task's owner or a project admin); Stella's agents and external agents are refused, as on the task page and `respond_to_input_request`. `go` / `park` / `kill` set the idea's status (types approved / blocked / declined) and record a Decision; `go` on a solution files its `implement_solution` task (not dispatched), `go` on an opportunity waits until a solution is linked to it (each new solution gets its own validate task). `needs_experiment` (only with a draft) files a theory insight and an "Experiment:" task with the approved block; its verdict, or its closing without one, brings the validate task back to this gate.
+
+**validation_file_backlog(artifact_id, slugs)**
+Ideas filed before validate tasks were switched on are triaged once by a project admin's command, which publishes a review artifact with a checkbox per idea. This call files the validate tasks of the ticked ideas (the review page builds it), with the stored triage, so each starts after triage. A person's sign-in who may change the review; agents are refused. Returns per slug `filed` with the `task`, or `skipped` with the `reason`.
+
+Without validate tasks switched on, nothing is filed: validate by hand (triage, evidence, a person's `create_decision`) and file any experiment on its own task (`create_task(task_activity_name="experiment", ...)`).
 
 ## Personas
 

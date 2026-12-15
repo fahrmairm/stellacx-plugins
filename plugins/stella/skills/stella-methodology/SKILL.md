@@ -1,6 +1,6 @@
 ---
 name: stella-methodology
-description: This skill should be used when applying Stella's customer-experience method - explaining its terminology (interactions vs touchpoints vs stages, insight vs opportunity vs solution, volume vs experience metrics), mapping a customer journey, turning a signal or idea into a measured proposal and tasks (signal -> insight -> opportunity -> solution -> experiment + implement task, with the measure-first block), scoring and prioritizing opportunities and solutions (value/effort, DVF), deciding or deferring, or handing a solution to implementation. For the tool calls, use the stella-mcp skill; for running an experiment step by step, use the verified-improvement-loop skill.
+description: This skill should be used when applying Stella's customer-experience method - explaining its terminology (interactions vs touchpoints vs stages, insight vs opportunity vs solution, volume vs experience metrics), mapping a customer journey, turning a signal or idea into a validated proposal and tasks (signal -> insight -> opportunity -> solution, each idea validated on its validate task -> implement task, or an experiment first), scoring and prioritizing opportunities and solutions (value/effort, DVF), deciding or deferring, or handing a solution to implementation. For the tool calls, use the stella-mcp skill; for running an experiment step by step, use the verified-improvement-loop skill.
 ---
 
 # Stella methodology: customer journeys to measured change
@@ -11,7 +11,7 @@ Stella turns customer signals into product decisions that can be traced and chec
 2. **Extract insights**: claims about the customer, backed by evidence.
 3. **Abstract them into opportunities**: problems worth solving, scored by value and effort.
 4. **Propose solutions**: changes evaluated with DVF (desirability, viability, feasibility).
-5. **Measure first, then build**: every proposal carries a pre-registered block (metric, baseline, target, kill, guardrails), an experiment tests it, and implement tasks build it.
+5. **Validate, then build**: every new idea gets a validate task that scales the effort to its size. A small, clear idea goes straight to an implement task; the others get an evidence search and a person's decision, and a claim that needs testing gets an experiment with a pre-registered block (metric, baseline, target, kill, guardrails) before anything is built.
 6. **Close the loop**: the verdict goes back to the insight as evidence, and new feedback starts the next round.
 
 Every decision stays traceable: Solution → Opportunity → Insights → Interactions, Personas and Sources.
@@ -70,16 +70,22 @@ Detail for every phase: `references/methodology_detail.md`. Worked examples: `re
    Levels 1–2 need no build, while levels 3–5 are experiments. A solution's status transitions (`open → evaluating → approved → implementing → implemented`) are the phase gates. "Approved" is the human call that there is enough validation to build.
 6. **Close the loop**: once the change is live, the original pain should fade in new feedback, and sentiment on the affected interactions should recover.
 
-## Idea flow: signal → idea → proposal → tasks
+## Idea flow: signal → idea → validation → tasks
 
 Full procedure and checklist: `references/idea_flow.md`.
 
 - **A signal is an Insight**, for example a piece of feedback, a source, a measurement or a customer remark. Search before creating: a duplicate adds evidence and creates nothing new.
-- **An idea is an Opportunity** linked to its insights.
+- **An idea is an Opportunity** linked to its insights. An "opportunity" that names a change ("Edge-cache static assets") is a solution: turn it into one with `reframe_opportunity_as_solution`, which writes the problem behind it as its own opportunity.
 - **The proposal is a Solution.** Link the opportunity to an existing solution where one fits; otherwise draft a new one.
-- **The work is an experiment task plus implement task(s).** The experiment task (`task_activity_name="experiment"`) tests the hypothesis. The implement tasks (`implement_solution`, linked to the solution) build the change and are the experiment's predecessors, never its successors.
+- **Every new idea is validated on a task of its own** (ADR 0006). Creating an opportunity or solution files "Validate: <title>" with the `validate` activity, assigned to the project's validation agent; a person may take it over. Its steps:
+  1. **Triage**: problem or solution, size (XS–L), value, effort, confidence (`validation_record_triage`). A solution-shaped opportunity is reframed. An XS or S idea with enough confidence (default 0.6) takes the **fast lane**: a coding task is filed (not dispatched) and validation ends.
+  2. **Evidence**: search insights, sources and metrics, link what bears on the idea and log the confidence it leaves (`validation_link_evidence`).
+  3. **Recommendation**: `go`, `needs_experiment`, `park` or `kill`, with the reason (`validation_recommend`). `needs_experiment` carries a complete measure-first block as its draft.
+  4. **Decision**: always a person's, the task's owner or a project admin, at the gate `validation_decision` (`validation_decide` or the task page); agents are refused. The task then acts on it: `go` approves the idea and files the implement task (a solution) or waits for a proposed solution (an opportunity); `park` / `kill` set the idea's status and record a Decision; `needs_experiment` files a theory insight and an "Experiment:" task with the approved block, and the verdict brings the task back to the decision.
+- **The work is implement task(s), plus an experiment task when a claim needs testing.** The implement tasks (`implement_solution`, linked to the solution) build the change. An experiment task tests a hypothesis; when it measures the change itself, the implement tasks are its predecessors, never its successors.
+- **Where validate tasks are not on yet** (a project flag), nothing is filed: validate the idea by hand in the same order, write a proposed measurement into its description and file any experiment on its own task.
 
-**Measure-first block.** No idea becomes a proposal, and no work starts, without:
+**Measure-first block.** No experiment starts without:
 - a **metric**: exact definition and direction, referencing a key result or Metric;
 - a **baseline**: value, date and source;
 - a **success / target** value;
@@ -90,8 +96,8 @@ Full procedure and checklist: `references/idea_flow.md`.
 If a field is unknown, the first task is to measure it.
 
 **Where the block lives:**
-- **On the opportunity or solution** as text: a "Proposed measurement" section of its description. Ideas carry no structured block (ADR 0006); the idea tools refuse `experiment`.
-- **On the experiment task** as the registration, in `results.experiment`: `create_task(task_activity_name="experiment", experiment={...}, content_type="solution", content_slug=...)`, checked first with `check_experiment_block`.
+- **On the experiment task** as the registration, in `results.experiment`: filed by the validate task after a person approves `needs_experiment`, or by hand with `create_task(task_activity_name="experiment", experiment={...}, content_type="solution", content_slug=...)`, checked first with `check_experiment_block`.
+- **Not on the idea.** Opportunities, solutions and insights carry no structured block (ADR 0006); the idea tools refuse `experiment`. A proposed measurement goes into the validate task's recommendation (`experiment_draft`) or, without a validate task, into a "Proposed measurement" section of the description.
 - **Not on implement tasks.** "A task is not a hypothesis." An implement task is verified against its acceptance criteria by its coding activity, not tested as a claim. It carries a custom check after deploy (`results.verification`) only when one of its criteria can only be read in production, and that check is capped by its estimate: XS 1 h, S 24 h, M 72 h after Online. Stella clips a longer window to that cap unless `window.override_reason` says why. An L task is split first.
 
 **Source of truth.** This skill is Stella's generic method for every organization. A project can register its own playbook for the same flow; for example, project STE has the wiki playbook `signal-to-task`. A playbook adds that project's roles, approval gates, templates and routines, and where the two differ, the project playbook wins for that project. Neither copies the other: the playbook should point here for the method, and this skill points to the playbook for project practice. Before running the flow, check the project's playbooks in `skills/list`.
@@ -120,7 +126,7 @@ Full rationale: `references/decisions_and_deferral.md`.
 
 Detail and anti-patterns: `references/implementation_handoff.md`.
 
-Hand off at the **abstract solution** level. People own the path from signal to solution direction; the implementing agent owns design, build and test. A solution is ready when it is `approved` and has a title, a summary, a direction, a scope (what is in and out), acceptance criteria written as input → expected result, DVF scores and its measure-first block. A reviewing agent posts a formal review with `agent_review_pr` (inline comments; `REQUEST_CHANGES` or `APPROVE`).
+Hand off at the **abstract solution** level. People own the path from signal to solution direction; the implementing agent owns design, build and test. A solution is ready when it is `approved` and has a title, a summary, a direction, a scope (what is in and out), acceptance criteria written as input → expected result and DVF scores. Its validate task records how it was validated: the triage, the evidence and the person's decision, or the experiment's verdict. A reviewing agent posts a formal review with `agent_review_pr` (inline comments; `REQUEST_CHANGES` or `APPROVE`).
 
 ## Ambition and validation
 
@@ -159,7 +165,7 @@ Detail: `references/working_in_stella.md`.
 | `references/terminology.md` | you need the full definitions and examples |
 | `references/stella_data_model.md` | you need field names, scales and relations |
 | `references/methodology_detail.md` | you run a phase (discovery, analysis, opportunities, solutions, validation levels) |
-| `references/idea_flow.md` | you turn a signal or idea into a proposal and tasks |
+| `references/idea_flow.md` | you turn a signal or idea into a proposal and tasks, or work on a validate task |
 | `references/experiments.md` | you explain experiment kinds, phases, verdicts and the kill policy |
 | `references/decisions_and_deferral.md` | you decide, defer or re-screen after a strategy change |
 | `references/implementation_handoff.md` | you hand a solution to implementation |

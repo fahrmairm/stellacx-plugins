@@ -49,6 +49,8 @@ Store it as a theory insight with `create_insight(project_key, title=<hypothesis
 <!-- stella-skill: scope=mcp:write -->
 ## Step 3: Register the experiment (before the change)
 
+If the idea under test has a validate task (ADR 0006), do not file the experiment by hand: recommend `needs_experiment` on the validate task with the complete block as `experiment_draft` (`validation_recommend`). Once a person approves, the validate task files the theory insight and the "Experiment:" task with the registered block, and the verdict goes back to it. Its window opens by itself (once the instrumentation task closes, when there is one): continue at Step 5 on that task. Otherwise:
+
 1. Create a task for the test, its own task, separate from the tasks that make the change (they may be its predecessors; it is never a predecessor itself): `create_task(project_key, title="Experiment: <short hypothesis>", content_type="insight", content_slug=<hypothesis insight slug>, description=<3 lines: hypothesis, metric, target/kill>)`. Leave out `task_activity_name` for a change you make yourself (website copy, pricing, an email, a process). A coding task is only for code that Stella's coding agent ships.
 2. Register the block with `update_task(project_key, slug, results={"experiment": {...}})`. Send the **whole** object every time, because `results` is merged one key deep. Use the template below; `references/examples.md` has two filled-in ones.
 3. Read `experiment_registration` in the response:
