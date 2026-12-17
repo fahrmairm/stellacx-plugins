@@ -85,13 +85,14 @@ Metrics hold values over time, e.g. an experiment's metric, its baseline and eve
 | title | No | str | Display title (defaults to name) |
 | metric_type | No | str | MetricType name; default `custom` (values recorded manually or by an agent). Others (`nps`, `csat`, ...) are calculated from sources |
 | target_value | No | float | Target |
+| direction | No | str | Which change is good news (colours the change indicator): `higher_is_better`, `lower_is_better` (lead time, error rate), `neutral` or `towards_target`; default the metric type's |
 | owner_email | No | str | A project member; default is the calling account |
 | goal_slug | No | str | Assign the metric to a goal (shows up in `get_goals`) |
 | key_result_id | No | int | Assign to a key result (id from `get_goals`) |
 | interaction_slugs | No | list[str] | Assign to journeys or journey steps (the journey board shows it there) |
 | builtin | No | str | `ready_coding_tasks`: Stella records the daily minimum of the project's ready coding tasks itself (sampled hourly, one value per day, first value at once). One per project; leave `metric_type` out. For a floor ("at least 10 at all times") mark the key result `additional_properties.floor=true` |
 
-Returns id (slug), name, title, url (absolute link to the metric's page), unit, metric_type, target_value, owner, goal_slugs, key_result_ids, interaction_slugs (plus builtin and current_value for a built-in metric).
+Returns id (slug), name, title, url (absolute link to the metric's page), unit, metric_type, target_value, direction (own, or null), effective_direction, owner, goal_slugs, key_result_ids, interaction_slugs (plus builtin and current_value for a built-in metric).
 
 A key result follows the latest value of its only (or primary) metric: `record_metric_value` updates its `current_value` and `progress`.
 
@@ -118,7 +119,7 @@ Loads a history of one metric in one call, all or nothing (STE-2650), e.g. a spr
 Returns the point (`value`, `measured_at`, `source`, `notes`, `recorded_by`) plus the metric's `current_value`, `previous_value` and `value_change` (the two latest values by `measured_at`) and `value_count`.
 
 **get_metrics(metric_slug=None, goal_slug=None, include_history=False, history_limit=100, metric_types=None, auto_generated=None, interaction_slug=None)**
-`metric_slug` takes the metric's key or its name (the key wins; a name shared by several metrics is refused with their keys, `title` never matches). Returns metrics with id, name, title, url (absolute link to the metric's page), description, unit, metric_type, auto_generated, owner, target_value, current_value, previous_value, value_change, latest_measured_at, value_count, goal_slugs, key_result_ids, interaction_slugs (journeys and steps it is assigned to). Caller-defined metrics (custom KPIs, NPS, ...) come first, then the auto-provisioned touchpoint/interaction metrics (`views`, `visitors`, `engagement`, `starts`, `completions`, `events`), each group by name. `auto_generated=False` lists only the caller-defined KPIs (use it for a first inventory), `True` only the auto ones; the default lists all. `metric_types=["custom"]` restricts to those metric type names. `goal_slug` returns the metrics assigned to the goal or its key results, `interaction_slug` those assigned to that journey or step. Filters combine. `current_value` / `previous_value` / `value_change` come from the two latest measurements by `measured_at`; `value_count` counts all measurements (a calculated metric's last-7/30-day aggregates are not measurements and are neither counted nor listed). `include_history=True` adds `values` (the latest `history_limit` measurements, oldest first; default 100, max 1000), `history_returned` (how many are listed) and `history_truncated` (true when `value_count` is larger: pass a higher `history_limit` for the older ones).
+`metric_slug` takes the metric's key or its name (the key wins; a name shared by several metrics is refused with their keys, `title` never matches). Returns metrics with id, name, title, url (absolute link to the metric's page), description, unit, metric_type, auto_generated, owner, target_value, direction, effective_direction, current_value, previous_value, value_change, latest_measured_at, value_count, goal_slugs, key_result_ids, interaction_slugs (journeys and steps it is assigned to). Caller-defined metrics (custom KPIs, NPS, ...) come first, then the auto-provisioned touchpoint/interaction metrics (`views`, `visitors`, `engagement`, `starts`, `completions`, `events`), each group by name. `auto_generated=False` lists only the caller-defined KPIs (use it for a first inventory), `True` only the auto ones; the default lists all. `metric_types=["custom"]` restricts to those metric type names. `goal_slug` returns the metrics assigned to the goal or its key results, `interaction_slug` those assigned to that journey or step. Filters combine. `current_value` / `previous_value` / `value_change` come from the two latest measurements by `measured_at`; `value_count` counts all measurements (a calculated metric's last-7/30-day aggregates are not measurements and are neither counted nor listed). `include_history=True` adds `values` (the latest `history_limit` measurements, oldest first; default 100, max 1000), `history_returned` (how many are listed) and `history_truncated` (true when `value_count` is larger: pass a higher `history_limit` for the older ones).
 
 **update_metric(metric_slug, ...)**
 Fixes a metric without touching its recorded values. Leave a parameter out (`null`) to keep the current value. Same permission model as `create_metric` (project member with `mcp:write`); a metric with per-entity permissions also needs the change bit.
@@ -131,6 +132,7 @@ Fixes a metric without touching its recorded values. Leave a parameter out (`nul
 | unit | No | str | Max 50 chars; `""` clears it |
 | target_value | No | float | New target |
 | clear_target_value | No | bool | `true` removes the target (not together with `target_value`) |
+| direction | No | str | As in `create_metric`, or `inherit` to use the metric type's again |
 | metric_type | No | str | MetricType name |
 | owner_email | No | str | A project member |
 | goal_slugs | No | list[str] | Replace all goal assignments (`[]` removes them) |
