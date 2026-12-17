@@ -242,6 +242,9 @@ One call sets everything: an unknown status, insight, journey, source or task sl
 **reframe_opportunity_as_solution(slug, problem_slug=None, problem_text=None)**
 Turns an opportunity that names a change ("Edge-cache static assets") into a solution (ADR 0006). Pass exactly one of `problem_slug` (an open opportunity of the project, the problem it solves) or `problem_text` (a new opportunity; first line the title). The solution takes title, summary, description, tags, sources, insights, journeys and touchpoints, comments and attachments; effort becomes its complexity. The problem takes the value scores, the insights and sources, and goals, decisions and roadmap fields. Open tasks move to the solution (a validate task always). The original closes with a status of type `reframed` and `custom_fields.reframed_to`; `resolve_slug` on it answers with the solution. Returns `solution_slug`, `problem_slug`, `problem_created`, `moved_task_slugs`, `moved_comment_count` and `url`. Nothing is written when it is refused. The opportunity page's "Turn into solution" button does the same.
 
+**merge_opportunity(source_slug, target_slug, status_id=None)**
+Folds a duplicate opportunity (`source_slug`) into another open one of the project (`target_slug`). Insights, touchpoints, journeys, solutions, goals, decisions and journey comparisons move to the target; sources and tags are copied; both list each other as related. Open tasks move to the target, closed ones gain a link to it; attachments and metric assignments move, comments stay. The source closes with `status_id` (a `declined` status, see `get_statuses`) or the default declined status; both get a version note "Merged <source> into <target>". Returns `counts` and `moved` per relation and the target's `url`. Refused, with nothing written, for another project, the same opportunity, a closed target or a status that is not declined. The opportunity page's "Merge into…" button does the same.
+
 ---
 
 ## Solutions

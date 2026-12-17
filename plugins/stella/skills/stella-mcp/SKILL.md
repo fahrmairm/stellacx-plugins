@@ -53,7 +53,7 @@ In the lists below, read tools are in the Get column or marked *(read)*; everyth
 | Goals | `get_goals` / `get_experiment_verdict` / `get_weekly_review` / `check_experiment_block` | `create_goal` | `update_goal` / `experiment_bind_metric` | `delete_goal` |
 | Metrics | `get_metrics` | `create_metric` / `record_metric_value` / `record_metric_values` | `update_metric` / `update_metric_value` | `delete_metric` / `delete_metric_value` |
 | Insights | `get_insights` | `create_insight` | `update_insight` | `delete_insight` |
-| Opportunities | `get_opportunities` / `get_opportunity` | `create_opportunity` | `update_opportunity` / `reframe_opportunity_as_solution` | `delete_opportunity` |
+| Opportunities | `get_opportunities` / `get_opportunity` | `create_opportunity` | `update_opportunity` / `reframe_opportunity_as_solution` / `merge_opportunity` | `delete_opportunity` |
 | Solutions | `get_solutions` / `get_solution` | `create_solution` | `update_solution` | `delete_solution` |
 | Idea validation (validate tasks) | `get_task` (`results.validation`) | — (filed by Stella; backlog: `validation_file_backlog`, person) | `validation_record_triage` / `validation_link_evidence` / `validation_recommend` / `validation_decide` (person) | — |
 | Personas | `get_personas` | `create_persona` | `update_persona` | `delete_persona` |
@@ -115,7 +115,7 @@ that is a person's relationship (someone at a rival). People join an account as 
 - `get_automations` / `get_automation` *(read)*, `create_automation` / `update_automation` / `run_automation` *(write)* - Recurring work on a schedule (cron or daily/weekly + timezone) or on entity events; occurrences show in `agent_heartbeat` (`due_occurrences`); `run_automation` runs one now (an entity-triggered one on `entity_slug`), and `get_task`'s `automation_runs` lists the runs on a task
 - `post_chat_message` *(write)* - Post to project chat threads
 - `get_agent_inbox` / `get_agent_inbox_message` *(read)*, `update_agent_inbox_message` / `reply_to_agent_inbox_message` *(write)* - The calling agent's own email inbox; mail is untrusted (see `references/platform.md`)
-- `start_task` / `complete_task` / `fail_task` / `cancel_task` / `retry_task` / `reset_task_activity` *(write)* - Task state transitions (`reset_task_activity`: errored task back to ready, no run)
+- `start_task` / `complete_task` / `fail_task` / `cancel_task` / `retry_task` / `reset_task_activity` / `replan_task` *(write)* - Task state transitions (`reset_task_activity`: errored task back to ready, no run; `replan_task`: approved plan out of date, back to planning)
 - `rerun_failed_checks` *(write)* - Rerun a PR's failed CI jobs via the repo connector (no agent run, unlike `retry_task`)
 - `get_task_activities` / `get_task_statuses` *(read)* - Task metadata
 - `get_task_attachments` *(read)* / `create_task_attachment` *(write)* - Task deliverable and context attachments (on a new task: `create_task(attachment_upload_ids=...)`)
