@@ -1,6 +1,13 @@
 {
   "versions": [
     {
+      "version": "0.6.5",
+      "date": "2026-12-18",
+      "changes": [
+        "A plan submitted to Stella lists its open questions (options, default, who decides) in submit_plan_for_review, so the plan review decides them; a question someone else decides sends the review to them."
+      ]
+    },
+    {
       "version": "0.6.4",
       "date": "2026-12-12",
       "changes": [

@@ -130,7 +130,14 @@ newest events (`truncated`), cached per day, counts only. Without it, the whole 
 - `orphan_touchpoints`: touchpoints of the project no interaction of any project links (attach to a step), each with its route `family` and `suggested_steps` (`counts_in_totals: false` = a planned journey, no coverage gain); `orphan_groups` groups them by family, else parent (plan one journey per group)
 - `traffic`: pages with pageviews, per analytics source, classed `covered` (a touchpoint on a step of a
   counted journey of this project matches it), `touchpoint_only` or `unmatched`;
-  `page_view_coverage` is the share of pageviews on covered pages; pages a coverage exclusion
+  `journey_pageview_coverage` / `journey_page_coverage` (share of pageviews / pages a touchpoint on a
+  counted journey step matches) and `touchpoint_pageview_coverage` / `touchpoint_page_coverage` (share
+  any touchpoint in scope matches: the project's own plus shared core touchpoints on its counted journey
+  steps), all sources added up and per source; `traffic.definitions` names label, window, exclusions,
+  touchpoint and source scope once. The figures count every counted journey whoever reads, and equal
+  `get_analytics_signals` for the same source. Prefer the pageview figures: a page is a route, else a
+  path, so route-less paths inflate page counts. Old `page_coverage`, `page_view_coverage` and
+  `touchpoint_page_view_coverage` stay one release; pages a coverage exclusion
   matches (machine traffic) are in no class or total and listed per source under `excluded_page_list`
 - `stage_persona_grid`: per stage the journeys per persona (`persona_slug: null` = no persona),
   `stages_without_journey`, `journeys_without_stage`: candidates for missing journeys
