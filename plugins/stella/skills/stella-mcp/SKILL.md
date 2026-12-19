@@ -94,6 +94,7 @@ that is a person's relationship (someone at a rival). People join an account as 
 - Filing a task from a request that came with a screenshot or file: upload each with `request_upload_url` and pass the ids as `create_task(attachment_upload_ids=[...])`, so the task keeps what the person showed you
 - A task that needs a person's OK before anyone starts it: add `request_dispatch_ok=true` (not a sentence in the summary); it lands in their "Awaiting dispatch OK" queue and daily digest
 - `list_repo_connectors` / `get_repo_connector` *(read)* - Read how a project's GitHub repository connectors are set up (Builder+, see `references/platform.md`; `update_repo_connector` *(admin)* changes their PR pipeline settings such as `deploy_mode`)
+- `list_repo_files` / `get_repo_file` / `search_repo_files` *(read)* - List a directory, read a file or search the text of the linked repository at any branch, tag or commit, without `gh` or a checkout (Builder+, see `references/platform.md`)
 - `get_design_context` *(read)* - The repository's design system for mock-ups and UI work: tokens, every component with its parameters, UI rules, and the real source of single components (`sources`)
 - `get_inbound_emails` *(read)* - Mail to the project's feedback addresses as metadata: status, reject reason, sender check, attachment scans (Builder+, see `references/platform.md`)
 - `create_source_from_content` *(write)* - Promote content to source (preserves lineage)
