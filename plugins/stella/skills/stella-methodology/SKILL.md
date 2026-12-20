@@ -74,6 +74,7 @@ Detail for every phase: `references/methodology_detail.md`. Worked examples: `re
 
 Full procedure and checklist: `references/idea_flow.md`.
 
+- **The filing rule** (ADR 0008): file a task (`create_task(coding=true)`) when you know what to change and why; file an idea (`create_opportunity` worded as a problem, or `create_solution` for a fix to a stated problem) when you would want to know first whether it is worth doing. An open question, not the size, makes it an idea: a known change goes straight to a coding task, with its "why" in the insight or feedback it links, and needs no measure-first block.
 - **A signal is an Insight**, for example a piece of feedback, a source, a measurement or a customer remark. Search before creating: a duplicate adds evidence and creates nothing new.
 - **An idea is an Opportunity** linked to its insights. An "opportunity" that names a change ("Edge-cache static assets") is a solution: turn it into one with `reframe_opportunity_as_solution`, which writes the problem behind it as its own opportunity.
 - **The proposal is a Solution.** Link the opportunity to an existing solution where one fits; otherwise draft a new one.

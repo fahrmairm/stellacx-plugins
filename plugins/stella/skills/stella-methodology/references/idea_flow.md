@@ -2,6 +2,14 @@
 
 How a new signal becomes validated work in Stella, for any project. This is the generic method. If your project has registered a playbook for it (for example a `signal-to-task` playbook served as `skill://stella/<project-key>/signal-to-task`), follow the playbook as well: it adds that project's roles, approval gates, templates and routines, and where the two differ, the project playbook wins. This reference doesn't repeat the playbook, and the playbook doesn't need to repeat it.
 
+## Task or idea: the filing rule
+
+Decide first what you are filing (ADR 0008): file a task (`create_task(coding=true)`) when you know what to change and why; file an idea (`create_opportunity` worded as a problem, or `create_solution` for a fix to a stated problem) when you would want to know first whether it is worth doing.
+
+- **A task** is a known change with no open question, such as a friction a customer hit with a clear fix, a bug or a technical change. It has acceptance criteria, an estimate and a repository, and no measure-first block; its "why" stays on the task through the insight or feedback it links (`resolves_feedback_ids`).
+- **An idea** carries an open question: is the problem real, is this the right fix, will customers care? An opportunity states the problem; a solution proposes a fix to a problem that is already stated. Each gets a validate task (below).
+- The size does not decide it: a two-line copy change can rest on an untested claim, a large upgrade on none.
+
 ## The mapping
 
 | Step | Stella record | Tool calls (see the `stella-mcp` skill) |
@@ -16,7 +24,7 @@ Rules of the mapping:
 - Search before creating: a duplicate signal adds evidence to the existing insight, opportunity or task, and creates nothing new.
 - Keep the problem (insight, opportunity) separate from the proposal (solution). Use "5 Whys" to get from a requested feature to the need behind it.
 - An opportunity that names a change rather than a problem ("Edge-cache static assets", "Intent field on every call") is a solution. Turn it into one with `reframe_opportunity_as_solution(slug, problem_slug=... | problem_text=...)`: the solution takes the text, links and comments, the problem keeps the value scores, the original closes as reframed and its slug resolves to the solution. The validate task's triage does this itself when it finds a solution-shaped opportunity.
-- A real blocker a customer hit can go straight to a task (linked to the feedback with `resolves_feedback_ids`). Everything else goes through an opportunity first.
+- A known change goes straight to a task by the filing rule above, such as a real blocker a customer hit (linked to the feedback with `resolves_feedback_ids`). Everything you would want to know first whether it is worth doing goes through an opportunity or a solution first.
 
 ## The validate task
 
