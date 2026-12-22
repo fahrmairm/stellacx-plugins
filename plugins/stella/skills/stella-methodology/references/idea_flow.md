@@ -18,7 +18,7 @@ Decide first what you are filing (ADR 0008): file a task (`create_task(coding=tr
 | **Idea**: a problem worth solving | **Opportunity** linked to its insights ("How might we …?") | `search_entities` / `get_opportunities` first; `create_opportunity(insight_slugs=[...])` |
 | **Proposal**: the change that should move the outcome | **Solution** linked to the opportunity: an existing one if it fits, otherwise a new draft | `get_solutions`; `update_solution(add_opportunity_slugs=...)` or `create_solution(opportunity_slugs=[...])` |
 | **Validation** | a **validate task** per new opportunity and solution, filed by Stella | `validation_record_triage`, `validation_link_evidence`, `validation_recommend`; a person: `validation_decide` |
-| **Work** | **implement task(s)** for the change, filed by the validate task on `go` or the fast lane; an **experiment task** when a claim needs testing first | filed for you, or `create_task(task_activity_name="implement_solution", content_type="solution", ...)` / `create_task(task_activity_name="experiment", ...)` by hand |
+| **Work** | **implement task(s)** for the change, filed by the validate task on `go` or a retype; an **experiment task** when a claim needs testing first | filed for you, or `create_task(task_activity_name="implement_solution", content_type="solution", ...)` / `create_task(task_activity_name="experiment", ...)` by hand |
 
 Rules of the mapping:
 - Search before creating: a duplicate signal adds evidence to the existing insight, opportunity or task, and creates nothing new.
@@ -34,7 +34,7 @@ Every new opportunity and solution gets a task "Validate: <title>" with the `val
 |---|---|---|---|
 | **Triage** | shape (problem or solution), size XS–L, customer and business value, effort, confidence (0–1), reason; the scores go to the idea | agent (or a person) | `validation_record_triage` |
 | **Reframed** | a solution-shaped opportunity becomes a solution; the task follows the solution | automatic after triage | — |
-| **Fast lane** | XS or S and confidence at the project's threshold (default 0.6): a coding task is filed, not dispatched, and validation ends | automatic after triage | — |
+| **Retyped** | the idea is a task, not an idea (shape `task`): a coding task is filed, not dispatched, the idea closes as "Retyped" and validation ends | automatic after triage | — |
 | **Evidence** | search insights, sources and metrics; link each one that bears on the idea with what it shows and the confidence it leaves | agent | `validation_link_evidence(kind=insight\|source\|metric, ...)` |
 | **Recommendation** | `go`, `needs_experiment`, `park` or `kill`, with the reason and a summary of the evidence | agent | `validation_recommend` |
 | **Needs decision** | the gate `validation_decision`: the task's owner or a project admin decides, for every size | person | `validation_decide`, or the task page |
@@ -43,7 +43,7 @@ Every new opportunity and solution gets a task "Validate: <title>" with the `val
 | **Decided** | `go` (status of type approved; a solution's implement task is filed, not dispatched), `park` (blocked) or `kill` (declined), each with a Decision | — | — |
 
 Rules:
-- **The agent decides only the easy calls**: the triage, the fast lane, the reframe and its own confidence. Go, park, kill and running an experiment are a person's, and the tools refuse an agent at the gate.
+- **The agent decides only the easy calls**: the triage, the retype, the reframe and its own confidence. Go, park, kill and running an experiment are a person's, and the tools refuse an agent at the gate.
 - **A `needs_experiment` recommendation carries the complete block** as `experiment_draft` (check it with `check_experiment_block` first; an incomplete one is refused), so the person approves a block that can be filed as it is. A measurement that needs instrumentation first names it as `instrumentation` (`{title, description, size}`): a coding task the experiment waits for.
 - **One open validate task per idea.** Do not file one by hand. Ideas filed before validate tasks were switched on get one only when a person picks them from a one-time backlog review: a list of the triaged backlog with a checkbox per idea, whose ticked rows a person files with `validation_file_backlog` (agents are refused).
 - **Where validate tasks are off** (they are switched on per project), nothing is filed. Validate by hand in the same order: triage, evidence, then the decision-maker's call, recorded with `create_decision`. Write the proposed measurement into the idea's description as a "Proposed measurement" section and file any experiment on its own task.
@@ -80,7 +80,7 @@ If a field is unknown, the first task is to measure it, not to build.
 
 - [ ] the signal is an insight with evidence, and the idea is an opportunity linked to it
 - [ ] the solution is linked to the opportunity (an existing one if it fits), and the problem is an opportunity of its own, not a solution in disguise
-- [ ] its validate task is decided: fast lane, or `go` from a person after the evidence, or an experiment whose verdict supports it (without validate tasks: the same steps by hand, with a Decision)
+- [ ] its validate task is decided: retyped, or `go` from a person after the evidence, or an experiment whose verdict supports it (without validate tasks: the same steps by hand, with a Decision)
 - [ ] a claim that still needs testing has a registered experiment (metric, baseline with date and source, target, kill, guardrails with tolerance), not a block on the idea
 - [ ] acceptance criteria are written as input → expected result, and non-goals are named
 - [ ] nothing is dispatched without the decision-maker's OK (`create_task(..., dispatch=false, request_dispatch_ok=true)`: the ask is recorded and queued for them, not only written in prose)
