@@ -1,6 +1,13 @@
 {
   "versions": [
     {
+      "version": "0.6.6",
+      "date": "2026-12-21",
+      "changes": [
+        "An interactive Claude Code session tells Stella that its MCP calls come from a person's messages (X-Stella-Initiated-By), so journey analytics can tell them from scheduled and headless calls."
+      ]
+    },
+    {
       "version": "0.6.5",
       "date": "2026-12-18",
       "changes": [

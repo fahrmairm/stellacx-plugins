@@ -5,7 +5,8 @@
       "url": "https://stellacx.app/mcp",
       "headers": {
         "X-Stella-Client": "claude-plugin"
-      }
+      },
+      "headersHelper": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/initiator_headers.sh\""
     }
   }
 }
