@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "0.6.8",
+      "date": "2026-12-22",
+      "changes": [
+        "Claude can validate an idea with you in the session that files it (create_opportunity or create_solution with validate_here): the findings of a brainstorm are recorded as evidence, and you decide at the end."
+      ]
+    },
+    {
+      "version": "0.6.7",
+      "date": "2026-12-22",
+      "changes": [
+        "The Stella skill covers what an epic's subtasks need: task payloads name the most urgent subtask problem in epic.attention."
+      ]
+    },
+    {
       "version": "0.6.6",
       "date": "2026-12-21",
       "changes": [

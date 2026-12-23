@@ -28,7 +28,7 @@ Exit with code 0 and print exactly one JSON object:
 ```
 
 - `status`: `pass` (the custom check holds), `fail` (it does not) or `escalate` (the script cannot tell: let the agent look).
-- `reading`: what `verification_record_reading` takes. `values` has at least one of `primary`, `guardrails` (`{id: value}`, the ids of the block's guardrails, if it has any; a guardrail is optional) or `diagnostics`; `measured_at` with a time zone; `source` saying where it was measured. Send a reading with every `pass` and `fail`.
+- `reading`: what `verification_record_reading` takes. `values` has at least one of `primary`, `guardrails` (`{id: value}`, the ids of the block's guardrails, if it has any; a guardrail is optional) or `diagnostics`; `measured_at` with a time zone; `source` saying where it was measured. Send a reading with every `pass` and `fail`, with `primary` as a number: without it the check is `not_measured`, a `pass` cannot verify the task, and after 3 such readings Stella stops the wakes and asks the owner (STE-7360).
 - `kill` (optional, only with `fail`): the early-kill rule fired. `verdict` is `refuted` or `guardrail_breach`.
 - `note` (optional): one line.
 
@@ -43,7 +43,7 @@ What Stella does with it:
 | `fail`, no `kill` | window end | reading recorded, the agent decides |
 | `escalate`, a crash, a non-zero exit, a timeout, output that is not this JSON, a refused reading or outcome | any | the agent takes over |
 
-Only a `pass` with a recorded reading can verify a task. A product experiment's wake only records: its window end and a kill go to the agent.
+Only a `pass` with a recorded reading that measured the primary can verify a task. A product experiment's wake only records: its window end and a kill go to the agent.
 
 ## The sandbox
 

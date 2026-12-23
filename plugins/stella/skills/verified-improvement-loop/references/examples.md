@@ -32,8 +32,10 @@ A coding task's acceptance criterion says "checkout p95 under 600 ms with the ta
 ```json
 "verification": {
   "primary": {"metric": "checkout_api_p95_ms", "direction": "lower",
+              "read": "get_edge_analytics(paths=[\"/api/checkout\"]), origin p95 of the latest complete day",
               "target": "at most 600 ms", "kill": "over 950 ms"},
   "guardrails": [{"id": "tax_mismatch_count", "metric": "orders with a wrong tax amount", "direction": "lower",
+                  "read": "the shop's order audit report, rows with a wrong tax amount",
                   "baseline": 0, "tolerance_kind": "failure_count_ceiling", "failure_count_ceiling": 0}],
   "window": {"length_days": 3},
   "max_fix_rounds": 2,
