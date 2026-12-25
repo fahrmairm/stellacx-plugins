@@ -83,6 +83,8 @@ competitor or school is an account (`create_account`, slug `A-{number}`), even w
 competitor being watched). Never create a company as a customer, not even with `customer_type="competitor"`:
 that is a person's relationship (someone at a rival). People join an account as members.
 
+**Filing an idea or a coding task: the shape check** (ADR 0008, where the project's flag `judge-idea-shape` is on). `create_opportunity`, `create_solution` and `create_task(coding=true)` have a small model read what you file and refuse a shape that does not fit the call once, naming the call that fits (a known change → `create_task(coding=true)`, a fix → `create_solution`, a problem or untested claim → `create_opportunity`); nothing is written. Make that call, or override with the same call plus `confirm_shape=true` and a one-line `shape_reason`. An idea its validate task retypes closes with status type `filed_as_task` ("Retyped"); `resolve_slug` returns `filed_as_task`, the coding task it became. Details: `references/tasks.md` and `references/strategy.md`.
+
 ### Additional Entity Tools
 
 - `get_active_insights` *(read)* - Get insights for date range with formatted report

@@ -10,6 +10,20 @@ Decide first what you are filing (ADR 0008): file a task (`create_task(coding=tr
 - **An idea** carries an open question: is the problem real, is this the right fix, will customers care? An opportunity states the problem; a solution proposes a fix to a problem that is already stated. Each gets a validate task (below).
 - The size does not decide it: a two-line copy change can rest on an untested claim, a large upgrade on none.
 
+**The shape check** (ADR 0008, while the project's flag `judge-idea-shape` is on). Before `create_task(coding=true)`, `create_opportunity` or `create_solution` writes anything, a small model reads the title, description and links and names the shape: `task`, `solution`, `problem` or `claim`.
+
+| Filed with | Fits | Refused when it reads |
+|---|---|---|
+| `create_task(coding=true)` | task, solution | problem, claim → `create_opportunity` |
+| `create_solution` | solution | task → `create_task(coding=true)`; problem, claim → `create_opportunity` |
+| `create_opportunity` | problem, claim | task → `create_task(coding=true)`; solution → `create_solution`, with the opportunity worded as a problem |
+
+- **A refusal comes once**, names the shape, the reason and the call that fits, and writes nothing. Make the call it names.
+- **Override** only when the filing is right as it is: the same call with `confirm_shape=true` and a one-line `shape_reason`, stored with the shape (`confirm_shape` without a reason is refused). A coding task filed over a `problem` or `claim` gets a comment asking its owner whether it should be an idea; converting it is the owner's call.
+- **Not judged:** a task without a coding activity, and a coding task for an idea that is already approved or being implemented.
+- **People are not refused:** the create forms show the same judgement as a hint with a "File as …" link.
+- **Never blocking:** without an answer within 3 s the item is filed as `unjudged`, and the validate task's triage judges it.
+
 ## The mapping
 
 | Step | Stella record | Tool calls (see the `stella-mcp` skill) |
@@ -32,9 +46,9 @@ Every new opportunity and solution gets a task "Validate: <title>" with the `val
 
 | Step | What happens | Who | Tool |
 |---|---|---|---|
-| **Triage** | shape (problem or solution), size XS–L, customer and business value, effort, confidence (0–1), reason; the scores go to the idea | agent (or a person) | `validation_record_triage` |
+| **Triage** | shape (problem, solution or task; a shape stored at filing is used), size XS–L, customer and business value, effort, confidence (0–1), reason; the scores go to the idea | agent (or a person) | `validation_record_triage` |
 | **Reframed** | a solution-shaped opportunity becomes a solution; the task follows the solution | automatic after triage | — |
-| **Retyped** | the idea is a task, not an idea (shape `task`): a coding task is filed, not dispatched, the idea closes as "Retyped" and validation ends | automatic after triage | — |
+| **Retyped** | the idea is a task, not an idea (shape `task`): a coding task is filed, not dispatched, the idea closes as "Retyped" (status type `filed_as_task`; `custom_fields.filed_as_task` and `resolve_slug`'s `filed_as_task` name the task) and validation ends | automatic after triage | — |
 | **Evidence** | search insights, sources and metrics; link each one that bears on the idea with what it shows and the confidence it leaves | agent | `validation_link_evidence(kind=insight\|source\|metric, ...)` |
 | **Recommendation** | `go`, `needs_experiment`, `park` or `kill`, with the reason and a summary of the evidence | agent | `validation_recommend` |
 | **Needs decision** | the gate `validation_decision`: the task's owner or a project admin decides, for every size | person | `validation_decide`, or the task page |
@@ -47,6 +61,20 @@ Rules:
 - **A `needs_experiment` recommendation carries the complete block** as `experiment_draft` (check it with `check_experiment_block` first; an incomplete one is refused), so the person approves a block that can be filed as it is. A measurement that needs instrumentation first names it as `instrumentation` (`{title, description, size}`): a coding task the experiment waits for.
 - **One open validate task per idea.** Do not file one by hand. Ideas filed before validate tasks were switched on get one only when a person picks them from a one-time backlog review: a list of the triaged backlog with a checkbox per idea, whose ticked rows a person files with `validation_file_backlog` (agents are refused).
 - **Where validate tasks are off** (they are switched on per project), nothing is filed. Validate by hand in the same order: triage, evidence, then the decision-maker's call, recorded with `create_decision`. Write the proposed measurement into the idea's description as a "Proposed measurement" section and file any experiment on its own task.
+
+## Validating an idea in the session that explores it
+
+This is the one description of the flow; the `stella-mcp` skill, the brainstorming skill and project playbooks point here. When a session starts on an open question (should we do this, which approach, is it worth building), the brainstorm is the evidence step of a validation: record it on the idea while it happens, not afterwards.
+
+1. **Ask first, before any research or lookup.** Once, before you brainstorm or search anything: "Should I validate this as an idea in Stella while we work on it?" It replaces the question about creating a task for that session. A known change (a fix, a feature whose worth is settled) keeps the task question instead; only one of the two is asked.
+2. **On no, file nothing.** Go on with the session and ask no other Stella question in it.
+3. **On yes, file.** Search for the same idea first (`search_entities`, `get_opportunities`, `get_solutions`): an existing one gets the evidence, not a duplicate. Then `create_opportunity(..., validate_here=true)`, linked to its insights.
+4. **Claim** the validate task the result names (`validation.validate_task`) with `claim_task` and follow its prompt: triage first.
+5. **Brainstorm.** Link each finding when you find it (`validation_link_evidence`), and look for what contradicts the idea as well as what supports it. File the solution once a direction is chosen: `create_solution(opportunity_slugs=[...], validate_here=true)`.
+6. **Record evidence, then recommend** (`validation_recommend`): `go`, `needs_experiment`, `park` or `kill`.
+7. **A person decides** at the gate (`validation_decide`). After a `go`, claim the implement task the decision files instead of creating a new task; do not change code under the validate task.
+
+A design document from the brainstorm follows a `go` (written for the implement task), or is linked to the idea as evidence before it.
 
 ## The measure-first block
 

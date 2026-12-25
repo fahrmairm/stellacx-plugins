@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "0.6.10",
+      "date": "2026-12-25",
+      "changes": [
+        "A session that starts on an open question asks, before any research, whether to validate it as an idea in Stella; on yes Claude files the idea, claims its validate task and records the brainstorm as evidence, on no it files nothing. A known change keeps the question about creating a task."
+      ]
+    },
+    {
+      "version": "0.6.9",
+      "date": "2026-12-23",
+      "changes": [
+        "The Stella skills explain the shape check: when Stella refuses an opportunity, solution or coding task because it reads as something else, Claude files it with the call Stella names, or overrides with confirm_shape and a one-line shape_reason. A retyped idea points to its coding task (filed_as_task)."
+      ]
+    },
+    {
       "version": "0.6.8",
       "date": "2026-12-22",
       "changes": [

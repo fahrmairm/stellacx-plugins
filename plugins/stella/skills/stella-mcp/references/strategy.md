@@ -209,8 +209,11 @@ Full details of one opportunity: description, scores, effort, custom_fields, com
 | mandatory | No | bool | Mandatory opportunity |
 | external_ref | No | str | Import reference; `experiment` is refused (ADR 0006): write a proposed measurement into the description |
 | window_start, window_end | No | str | Time window (`YYYY-MM-DD`) in which it can be used, e.g. a campaign; an end before the start is refused |
+| confirm_shape, shape_reason | No | bool, str | Override of the shape check (below): file although the shape was refused, with a one-line reason |
 
 One call sets everything: an unknown status, insight, journey, source or task slug refuses it and creates nothing.
+
+**The shape check** (ADR 0008, while the project's flag `judge-idea-shape` is on; the same for `create_solution`). A small model reads the title, description and links before anything is written. An opportunity that reads as a known change (`task`) or a fix (`solution`), and a solution that reads as a `task`, `problem` or `claim`, are refused once: the error names the shape, the reason and the call that fits (`create_task(coding=true)`, `create_solution`, or `create_opportunity` worded as a problem). Nothing is created. When the filing is right as it is, call again with `confirm_shape=true` and a one-line `shape_reason`; both are stored in the idea's `additional_properties["shape"]`, and its validate task's triage judges an overridden shape again. No answer within 3 s files it as `unjudged`. An idea the triage later reads as a task is retyped: it closes with status type `filed_as_task` ("Retyped"), and `custom_fields.filed_as_task` and `resolve_slug`'s `filed_as_task` name the coding task.
 
 **update_opportunity(slug, ...)**
 | Parameter | Type | Description |
@@ -281,6 +284,7 @@ Has the project's coding agent generate a mock-up for the solution in one agent 
 | external_ref | No | str | Import reference, e.g. `scratchpad:17`; `experiment` is refused (ADR 0006) |
 | task_slugs | No | list[str] | Link tasks of the project (see "Linking tasks") |
 | interaction_slugs | No | list[str] | Link to journeys or journey steps (returned as `linked_interactions`; an unknown slug refuses the call) |
+| confirm_shape, shape_reason | No | bool, str | Override of the shape check (below): file although the shape was refused, with a one-line reason |
 
 A solution's insights are its direct insights plus the insights of its linked opportunities (linked automatically, as in the UI). The response lists them as `linked_insights`.
 
@@ -336,8 +340,10 @@ Every new opportunity and solution gets a task "Validate: <title>" with the `val
 
 To validate an idea yourself with the person, for example while you brainstorm or research it, file it with `create_opportunity(..., validate_here=true)` or `create_solution(..., validate_here=true)`: the validate task goes to the person instead of the project's validation agent and no agent run starts. The result's `validation` names the task and the `next` call. `claim_task` on it and follow the prompt: triage first, link each finding when you find it, recommend, the person decides. `get_task` returns the next step's prompt in `work_on_it`. A solution waits for its opportunity's decision (`waits_for`). To stop halfway, reassign the task to the validation agent, which goes on from what is recorded.
 
+When a session starts on an open question, ask once before any research or lookup whether to validate it as an idea, and on yes run that flow in this order: file, claim, brainstorm, record evidence, recommend, a person decides. On no, file nothing. The steps are in the `stella-methodology` skill, section "Validating an idea in the session that explores it" of its idea flow.
+
 **validation_record_triage(slug, shape, size, value_customer, value_business, effort, confidence, reason, problem=None, desirability=None, viability=None, feasibility=None)**
-`shape` `problem` or `solution`; `size` `XS`/`S`/`M`/`L`; values and `confidence` 0–1; `effort` 0–5. On a solution-shaped opportunity, `problem` (one line, first line the title) names the problem it is reframed to; a solution's triage also rates the three DVF scores. The scores go to the idea. An XS or S idea at the project's confidence threshold (default 0.6) gets a coding task (not dispatched) and the validate task closes; any other goes on to Evidence. Once per task.
+`shape` `problem`, `solution` or `task` (a shape the filing stored replaces it); `size` `XS`/`S`/`M`/`L`; values and `confidence` 0–1; `effort` 0–5. On a solution-shaped opportunity, `problem` (one line, first line the title) names the problem it is reframed to; a solution's triage also rates the three DVF scores. The scores go to the idea. A `task` idea is retyped: a coding task is filed (not dispatched), the idea closes as `filed_as_task` and the validate task closes done; any other goes on to Evidence, whatever its size. Once per task.
 
 **validation_link_evidence(slug, kind, evidence_slug, reason, confidence=None)**
 `kind` `insight`, `source` or `metric`. An insight or source is added to the idea; a metric is recorded on the task only. `confidence` (0–1) is appended to `confidence_log` and, on an opportunity, written to its `validation`. Refused before triage, after a retype and once decided.
