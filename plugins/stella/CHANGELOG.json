@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "0.6.13",
+      "date": "2026-12-26",
+      "changes": [
+        "The Stella skill covers the return of a proposed solution: Claude can read its cost, captured value and payback (get_solution_roi), set the share of the opportunity it captures (set_solution_capture) and its yearly running cost (set_solution_running_cost)."
+      ]
+    },
+    {
+      "version": "0.6.12",
+      "date": "2026-12-26",
+      "changes": [
+        "The Stella skill covers the epic activity, where a project has it on: Claude plans the epic with its subtasks, a person approves both once, and pull requests are reported on the subtasks."
+      ]
+    },
+    {
       "version": "0.6.11",
       "date": "2026-12-25",
       "changes": [

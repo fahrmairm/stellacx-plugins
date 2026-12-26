@@ -55,6 +55,7 @@ In the lists below, read tools are in the Get column or marked *(read)*; everyth
 | Insights | `get_insights` | `create_insight` | `update_insight` | `delete_insight` |
 | Opportunities | `get_opportunities` / `get_opportunity` | `create_opportunity` | `update_opportunity` / `reframe_opportunity_as_solution` / `merge_opportunity` | `delete_opportunity` |
 | Value drivers (what solving an opportunity is worth per year) | `get_value_drivers` | `create_value_driver` | `update_value_driver` | `delete_value_driver` |
+| Return of a proposed solution (cost, captured value, payback) | `get_solution_roi` | — (computed) | `set_solution_capture` / `set_solution_running_cost` | `clear=true` on either |
 | Solutions | `get_solutions` / `get_solution` | `create_solution` | `update_solution` | `delete_solution` |
 | Idea validation (validate tasks) | `get_task` (`results.validation`) | — (filed by Stella; backlog: `validation_file_backlog`, person) | `validation_record_triage` / `validation_link_evidence` / `validation_recommend` / `validation_decide` (person) | — |
 | Personas | `get_personas` | `create_persona` | `update_persona` | `delete_persona` |
