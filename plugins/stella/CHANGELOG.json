@@ -1,6 +1,13 @@
 {
   "versions": [
     {
+      "version": "0.6.11",
+      "date": "2026-12-25",
+      "changes": [
+        "The Stella skill covers value drivers: Claude can record why solving an opportunity is worth money (create_value_driver) and read its yearly potential and the exposed accounts (get_value_drivers)."
+      ]
+    },
+    {
       "version": "0.6.10",
       "date": "2026-12-25",
       "changes": [
@@ -11,6 +18,7 @@
       "version": "0.6.9",
       "date": "2026-12-23",
       "changes": [
+        "The Stella skill covers deal links: an agent proposes which opportunities a sales deal waits for or asked for, and you confirm or reject them (get_deal_link_suggestions, decide_deal_link_suggestions). Deals have notes and a lost reason.",
         "The Stella skills explain the shape check: when Stella refuses an opportunity, solution or coding task because it reads as something else, Claude files it with the call Stella names, or overrides with confirm_shape and a one-line shape_reason. A retyped idea points to its coding task (filed_as_task)."
       ]
     },

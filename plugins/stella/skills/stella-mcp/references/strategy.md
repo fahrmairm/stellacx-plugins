@@ -245,8 +245,26 @@ One call sets everything: an unknown status, insight, journey, source or task sl
 **reframe_opportunity_as_solution(slug, problem_slug=None, problem_text=None)**
 Turns an opportunity that names a change ("Edge-cache static assets") into a solution (ADR 0006). Pass exactly one of `problem_slug` (an open opportunity of the project, the problem it solves) or `problem_text` (a new opportunity; first line the title). The solution takes title, summary, description, tags, sources, insights, journeys and touchpoints, comments and attachments; effort becomes its complexity. The problem takes the value scores, the insights and sources, and goals, decisions and roadmap fields. Open tasks move to the solution (a validate task always). The original closes with a status of type `reframed` and `custom_fields.reframed_to`; `resolve_slug` on it answers with the solution. Returns `solution_slug`, `problem_slug`, `problem_created`, `moved_task_slugs`, `moved_comment_count` and `url`. Nothing is written when it is refused. The opportunity page's "Turn into solution" button does the same.
 
+**get_value_drivers(opportunity_slug)**
+What solving the opportunity is worth per year (ADR 0007): `drivers` (each with `id`, `driver_type`, `basis`, `params`, `confidence`, `ramp_months`, `annual` `{low, mid, high}`), `annual_total` and `exposure` (the customer accounts whose sources back the opportunity, with revenue, health and counting sources; without access to accounts only `hidden_account_count`). Figures are signed, before confidence and computed at the time of the call. `annual: null` means an input is missing: `missing` says which. Never report it as 0.
+
+**create_value_driver(opportunity_slug, driver_type, params, metric_slug=None, confidence=None, ramp_months=None)** / **update_value_driver(driver_id, ...)** / **delete_value_driver(driver_id)**
+Take the figures from the project's data or the person; never invent one. A RANGE is `{"low": .., "mid": .., "high": ..}` (pessimistic, expected, optimistic).
+
+| driver_type | params |
+|---|---|
+| retention | `reduction` RANGE: share (0 to 1) of the exposed accounts' churn that solving it avoids |
+| expansion | `upsell_share` RANGE: share (0 to 1) of exposed revenue gained on top |
+| pipeline | `win_uplift` RANGE (0 to 1), and `amount_is_annual: true` or `contract_years`; counts open deals with a confirmed link to the opportunity |
+| conversion | `projected` RANGE (rate), `population` per year, `value_per_conversion`, optional `lower_is_better` |
+| cost_to_serve | `projected` RANGE, optional `cost_per_unit`, `periods_per_year` |
+| recurring_cost | `projected` RANGE (positive; counts as negative value), optional `periods_per_year`; no metric |
+| custom | `projected` RANGE, `coefficient`, `direction` (1 or -1), optional `periods_per_year` |
+
+conversion, cost_to_serve and custom compare with the current value of `metric_slug`, or without a metric with `params.baseline`. retention, expansion and pipeline exist at most once per opportunity. `params` on update replaces all parameters; `clear_metric` and `clear_confidence` reset those.
+
 **merge_opportunity(source_slug, target_slug, status_id=None)**
-Folds a duplicate opportunity (`source_slug`) into another open one of the project (`target_slug`). Insights, touchpoints, journeys, solutions, goals, decisions and journey comparisons move to the target; sources and tags are copied; both list each other as related. Open tasks move to the target, closed ones gain a link to it; attachments and metric assignments move, comments stay. The source closes with `status_id` (a `declined` status, see `get_statuses`) or the default declined status; both get a version note "Merged <source> into <target>". Returns `counts` and `moved` per relation and the target's `url`. Refused, with nothing written, for another project, the same opportunity, a closed target or a status that is not declined. The opportunity page's "Merge into…" button does the same.
+Folds a duplicate opportunity (`source_slug`) into another open one of the project (`target_slug`). Insights, touchpoints, journeys, solutions, goals, decisions and journey comparisons move to the target; sources and tags are copied; both list each other as related. Open tasks move to the target, closed ones gain a link to it; attachments, metric assignments and value drivers move, comments stay. The source closes with `status_id` (a `declined` status, see `get_statuses`) or the default declined status; both get a version note "Merged <source> into <target>". Returns `counts` and `moved` per relation and the target's `url`. Refused, with nothing written, for another project, the same opportunity, a closed target or a status that is not declined. The opportunity page's "Merge into…" button does the same.
 
 ---
 

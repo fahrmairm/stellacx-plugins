@@ -59,10 +59,18 @@ A project defines the fields of its account profile as attributes (`key`, `label
 
 An account's deals come from a CRM sync (`origin: "crm"`, read-only) or are recorded by hand (`origin: "manual"`, STE-3044). Details in `docs/development/customers.accounts.md` ("Deals").
 
-- `create_deal(project_key, account_slug, name, stage="lead", amount?, currency?, close_date?)`: stage is lead, meeting, pilot, contract, won or lost (won and lost close it); nothing is written to the CRM.
-- `update_deal(project_key, deal_id, name?, stage?, amount?, currency?, close_date?)`: manual deals only (`editable: true`); `""` clears amount, currency or close date.
+- `create_deal(project_key, account_slug, name, stage="lead", amount?, currency?, close_date?, notes?, lost_reason?)`: stage is lead, meeting, pilot, contract, won or lost (won and lost close it); nothing is written to the CRM.
+- `update_deal(project_key, deal_id, name?, stage?, amount?, currency?, close_date?, notes?, lost_reason?)`: manual deals only (`editable: true`); `""` clears amount, currency, close date or a text. Write what the deal waits for into `notes` and why it was lost into `lost_reason`: links to opportunities are proposed from them.
 - `get_deals(project_key, stage?, include_closed=false)`: the pipeline by stage with count and amount per currency; `get_accounts` lists each account's `deals`.
 - A CRM deal synced later with the same name on the same account takes over the open manual deal, so it is counted once.
+
+**Deal links (STE-5365):** which opportunity a deal is `blocked_by` or `requested`. An agent proposes, a person confirms or rejects; only confirmed links of open deals count as pipeline of the opportunity, and a rejected pair is not proposed again.
+
+- `get_deal_link_suggestions(project_key, status="proposed", deal_id?, account_slug?, opportunity_slug?)`: the links with `reason` and `quote`; `status` is proposed, confirmed, rejected or all.
+- `decide_deal_link_suggestions(project_key, accept=[ids], reject=[ids])`: a person only, agents are refused; all ids or none; also changes an earlier decision.
+- `get_due_deal_link_checks(project_key, limit=25)`: for the proposing agent: due deals with their texts, existing links and the account's recent sources, plus the open `opportunities`.
+- `submit_deal_link_suggestions(project_key, deal_id, suggestions=[{opportunity, kind, reason, quote}])`: `quote` must be words of the deal's own name, notes or lost reason; `[]` when nothing fits. Marks the deal as read.
+- A project turns the proposals on with a weekly `create_automation(..., skill_names=["deal-links"])`; it also runs after deals changed, at most once a day.
 
 ---
 

@@ -54,6 +54,7 @@ In the lists below, read tools are in the Get column or marked *(read)*; everyth
 | Metrics | `get_metrics` | `create_metric` / `record_metric_value` / `record_metric_values` | `update_metric` / `update_metric_value` | `delete_metric` / `delete_metric_value` |
 | Insights | `get_insights` | `create_insight` | `update_insight` | `delete_insight` |
 | Opportunities | `get_opportunities` / `get_opportunity` | `create_opportunity` | `update_opportunity` / `reframe_opportunity_as_solution` / `merge_opportunity` | `delete_opportunity` |
+| Value drivers (what solving an opportunity is worth per year) | `get_value_drivers` | `create_value_driver` | `update_value_driver` | `delete_value_driver` |
 | Solutions | `get_solutions` / `get_solution` | `create_solution` | `update_solution` | `delete_solution` |
 | Idea validation (validate tasks) | `get_task` (`results.validation`) | — (filed by Stella; backlog: `validation_file_backlog`, person) | `validation_record_triage` / `validation_link_evidence` / `validation_recommend` / `validation_decide` (person) | — |
 | Personas | `get_personas` | `create_persona` | `update_persona` | `delete_persona` |
@@ -65,6 +66,7 @@ In the lists below, read tools are in the Get column or marked *(read)*; everyth
 | Customers | `get_customers` | `create_customer` | `update_customer` | `delete_customer` |
 | Customer accounts | `get_accounts` (`kind=`) | `create_account` | `update_account` | — |
 | Sales deals / pipeline (manual; CRM deals read-only) | `get_deals`, `get_accounts` (`deals`) | `create_deal` | `update_deal` | — |
+| Deal links to opportunities (agent proposes, person decides) | `get_deal_link_suggestions`, `get_due_deal_link_checks` | `submit_deal_link_suggestions` | `decide_deal_link_suggestions` (person) | — |
 | Account profile values (with source + confidence) | `get_account_attributes`, `get_account_suggestions` | `upsert_account_attribute`, `submit_account_suggestions` | `decide_account_suggestions` (person), `update_account(attributes=)` | — |
 | Competitors (accounts with `kind=competitor`) | `get_competitor_watchlist` | `upsert_competitor` / `record_competitor_change` | `upsert_competitor` | — |
 | Account monitoring (catalog criteria per customer account) | `get_account_monitoring` / `get_due_monitoring_checks` / `get_monitoring_proposals` / `get_monitoring_catalog` | `submit_monitoring_check` / `decide_monitoring_proposal` | `upsert_monitoring_criterion` | — |
