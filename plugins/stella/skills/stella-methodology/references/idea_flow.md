@@ -50,7 +50,7 @@ Every new opportunity and solution gets a task "Validate: <title>" with the `val
 | **Reframed** | a solution-shaped opportunity becomes a solution; the task follows the solution | automatic after triage | — |
 | **Retyped** | the idea is a task, not an idea (shape `task`): a coding task is filed, not dispatched, the idea closes as "Retyped" (status type `filed_as_task`; `custom_fields.filed_as_task` and `resolve_slug`'s `filed_as_task` name the task) and validation ends | automatic after triage | — |
 | **Evidence** | search insights, sources and metrics; link each one that bears on the idea with what it shows and the confidence it leaves | agent | `validation_link_evidence(kind=insight\|source\|metric, ...)` |
-| **Recommendation** | `go`, `needs_experiment`, `park` or `kill`, with the reason and a summary of the evidence | agent | `validation_recommend` |
+| **Recommendation** | `go`, `needs_experiment`, `park` or `kill`, with the reason and a summary of the evidence; for `go` or `needs_experiment` on an opportunity of size M or larger, what it is worth is recorded first as value drivers | agent | `validation_recommend` |
 | **Needs decision** | the gate `validation_decision`: the task's owner or a project admin decides, for every size | person | `validation_decide`, or the task page |
 | **Waiting for experiment** | after `needs_experiment`: a theory insight and an "Experiment:" task with the approved block; the verdict brings the task back to Needs decision | — | the experiment's own tools |
 | **Proposing solutions** | after `go` on an opportunity: propose one or more solutions and link them to it; each gets its own validate task | agent | `create_solution(opportunity_slugs=[...])` |
@@ -71,7 +71,7 @@ This is the one description of the flow; the `stella-mcp` skill, the brainstormi
 3. **On yes, file.** Search for the same idea first (`search_entities`, `get_opportunities`, `get_solutions`): an existing one gets the evidence, not a duplicate. Then `create_opportunity(..., validate_here=true)`, linked to its insights.
 4. **Claim** the validate task the result names (`validation.validate_task`) with `claim_task` and follow its prompt: triage first.
 5. **Brainstorm.** Link each finding when you find it (`validation_link_evidence`), and look for what contradicts the idea as well as what supports it. File the solution once a direction is chosen: `create_solution(opportunity_slugs=[...], validate_here=true)`.
-6. **Record evidence, then recommend** (`validation_recommend`): `go`, `needs_experiment`, `park` or `kill`.
+6. **Record evidence, then recommend** (`validation_recommend`; an opportunity of size M or larger first needs a value driver with a figure, `create_value_driver`): `go`, `needs_experiment`, `park` or `kill`.
 7. **A person decides** at the gate (`validation_decide`). After a `go`, claim the implement task the decision files instead of creating a new task; do not change code under the validate task.
 
 A design document from the brainstorm follows a `go` (written for the implement task), or is linked to the idea as evidence before it.

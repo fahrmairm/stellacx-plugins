@@ -1,6 +1,34 @@
 {
   "versions": [
     {
+      "version": "0.6.19",
+      "date": "2026-12-26",
+      "changes": [
+        "The Stella skill covers what a decision was really worth: Claude can read the facts next to the estimate (get_opportunity) and record the realized value a person gives it (record_realized_value)."
+      ]
+    },
+    {
+      "version": "0.6.18",
+      "date": "2026-12-26",
+      "changes": [
+        "The Stella skill says that, where a project turns epics on, a task estimated L, XL or XXL runs as an epic, and that its check after deploy belongs on the subtask that ships the change."
+      ]
+    },
+    {
+      "version": "0.6.17",
+      "date": "2026-12-26",
+      "changes": [
+        "The Stella skill covers the plan review policy epic_lead: the agent that leads an epic may review the plans of its approved subtasks, first as a trial in which a person still decides."
+      ]
+    },
+    {
+      "version": "0.6.16",
+      "date": "2026-12-26",
+      "changes": [
+        "The Stella skills record what a larger opportunity is worth before they recommend building or testing it: value drivers from your data, or assumed figures with a stated reason (create_value_driver takes a reason)."
+      ]
+    },
+    {
       "version": "0.6.15",
       "date": "2026-12-26",
       "changes": [
