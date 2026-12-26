@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "0.6.15",
+      "date": "2026-12-26",
+      "changes": [
+        "The Stella skills know the task sizes XL and XXL: an epic or a draft can be sized up to XXL, and a single task estimated L, XL or XXL is split before it is implemented."
+      ]
+    },
+    {
+      "version": "0.6.14",
+      "date": "2026-12-26",
+      "changes": [
+        "The Stella skill covers the review of a task's own mock-ups: on your word, Claude approves one or sends it back with a note (review_task_mock), and an approved one becomes what the coding run builds."
+      ]
+    },
+    {
       "version": "0.6.13",
       "date": "2026-12-26",
       "changes": [

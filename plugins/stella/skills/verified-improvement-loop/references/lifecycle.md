@@ -27,7 +27,7 @@ A custom check registers a criterion, not a hypothesis, and its window is capped
 | XS | 1 h (a smoke test or one tool call) |
 | S | 24 h (first real use or one reading) |
 | M | 72 h (a few readings) |
-| L | split first (`split_task`); each child gets its own XS-M check |
+| L, XL, XXL | split first (`split_task`); each child gets its own XS-M check |
 | none | as S |
 
 Windows are whole days, so XS and S register `window.length_days: 1`, M at most `3`.

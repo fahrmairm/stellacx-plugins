@@ -46,7 +46,7 @@ Every new opportunity and solution gets a task "Validate: <title>" with the `val
 
 | Step | What happens | Who | Tool |
 |---|---|---|---|
-| **Triage** | shape (problem, solution or task; a shape stored at filing is used), size XS–L, customer and business value, effort, confidence (0–1), reason; the scores go to the idea | agent (or a person) | `validation_record_triage` |
+| **Triage** | shape (problem, solution or task; a shape stored at filing is used), size XS–XXL, customer and business value, effort, confidence (0–1), reason; the scores go to the idea | agent (or a person) | `validation_record_triage` |
 | **Reframed** | a solution-shaped opportunity becomes a solution; the task follows the solution | automatic after triage | — |
 | **Retyped** | the idea is a task, not an idea (shape `task`): a coding task is filed, not dispatched, the idea closes as "Retyped" (status type `filed_as_task`; `custom_fields.filed_as_task` and `resolve_slug`'s `filed_as_task` name the task) and validation ends | automatic after triage | — |
 | **Evidence** | search insights, sources and metrics; link each one that bears on the idea with what it shows and the confidence it leaves | agent | `validation_link_evidence(kind=insight\|source\|metric, ...)` |

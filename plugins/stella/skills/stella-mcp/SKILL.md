@@ -125,6 +125,7 @@ that is a person's relationship (someone at a rival). People join an account as 
 - `rerun_failed_checks` *(write)* - Rerun a PR's failed CI jobs via the repo connector (no agent run, unlike `retry_task`)
 - `get_task_activities` / `get_task_statuses` *(read)* - Task metadata
 - `get_task_attachments` *(read)* / `create_task_attachment` *(write)* - Task deliverable and context attachments (on a new task: `create_task(attachment_upload_ids=...)`)
+- `review_task_mock` *(write)* - Approve or send back a task's own mock image, only on a person's explicit word
 - `get_task_input_requests` *(read)* / `respond_to_input_request` / `add_input_request_message` *(write)* - Task input requests
 - `agent_review_pr` *(write)* - Post a formal GitHub PR review (`COMMENT` / `REQUEST_CHANGES` / `APPROVE`, optional inline comments) as the `stellacx-bot[bot]` GitHub App and record it on the linked task (`mcp:write`; see `references/tasks.md`)
 

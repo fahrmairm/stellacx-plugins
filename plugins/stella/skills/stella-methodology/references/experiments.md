@@ -42,7 +42,7 @@ This reference explains the concepts. The step-by-step procedure (register, open
 | XS | 1 h (a smoke test or one tool call) |
 | S | 24 h (first real use or one reading) |
 | M | 72 h (a few readings) |
-| L | split first (`split_task`); each child gets its own XS-M check |
+| L, XL, XXL | split first (`split_task`); each child gets its own XS-M check |
 | none | as S |
 
 Windows are whole days (`window.length_days`), so XS and S register `length_days: 1`, M at most `3`.
