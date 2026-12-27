@@ -1,6 +1,22 @@
 {
   "versions": [
     {
+      "version": "0.6.28",
+      "date": "2026-12-27",
+      "changes": [
+        "Comments on a clickable prototype say which screen they were made on: get_artifact_comments returns the clicks that lead there (way) and the screen's name (screen), and the stella-mcp skill says how to use them."
+      ]
+    },
+    {
+      "version": "0.6.27",
+      "date": "2026-12-27",
+      "changes": [
+        "The Stella pane lists your open tasks again when many tasks assigned to you are already done.",
+        "The pane loads only what it shows: nothing while it is closed, this session's task and the waiting count while it is minimized, the lists once you open it. A plugin update with many open sessions no longer slows Stella down.",
+        "get_tasks(is_closed=false) lists only open tasks, is_closed=true only closed ones."
+      ]
+    },
+    {
       "version": "0.6.26",
       "date": "2026-12-27",
       "changes": [

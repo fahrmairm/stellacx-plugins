@@ -188,7 +188,11 @@ If the chat cannot reach Stella to upload the zip: export the design as HTML in 
 and attach it by its id.
 
 **get_artifact_comments(project_key, artifact_id, include_resolved?)**
-Threads with the quoted text each comment is anchored to, so you can address feedback and republish.
+Threads with the quoted text each comment is anchored to, so you can address feedback and republish. In a clickable
+prototype `way` says what to click and type from the start page to reach the comment's screen (passwords masked), `screen`
+names that screen when the prototype's task lists it, and `anchor.heading` is the heading the element stands under. Go
+there before you change anything: the same button often sits on several screens. `way` is null on older comments and when
+`anchor.no_way` says why (`too_long`, `left_out`, `unknown`).
 
 **resolve_artifact_comment(project_key, artifact_id, thread_id, resolved?, reply?)** — Resolve/reopen a thread, optionally replying.
 

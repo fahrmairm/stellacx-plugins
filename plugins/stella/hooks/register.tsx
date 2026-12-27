@@ -1,13 +1,25 @@
 import type { EngineInterface, Register } from 'claude-code'
 
 import { checkComments, checkpoint } from './comments'
-import { adoptTask, belongsToStella, refresh, sessionTask, SERVER, snapshot } from './stella'
+import {
+  adoptTask,
+  belongsToStella,
+  isDue,
+  loadIfDue,
+  refresh,
+  REFRESH_MS,
+  sessionTask,
+  SERVER,
+  snapshot,
+} from './stella'
+import type { Depth } from './stella'
 import { checkForUpdate, updateSnapshot } from './update'
 import { drawGlance, drawPane } from './views'
 
 const PANE = 'stella'
 const TITLE = 'Stella'
-const REFRESH_MS = 60_000
+/** The earliest first run of the minute timer, so it never falls together with the session's start. */
+const MIN_TIMER_DELAY_MS = 5_000
 /** The Stella tools that make a task this session's task when the session calls them. */
 const CLAIMING_TOOLS = new Set(['claim_task', 'start_task'])
 const TOOL_PREFIX = `mcp__${SERVER.replace(/[^a-zA-Z0-9]/g, '_')}__`
@@ -60,6 +72,29 @@ async function isOpen($: EngineInterface): Promise<boolean> {
   return panes.some(pane => pane.id === PANE && pane.isPlaced)
 }
 
+/** What the pane last drew: the minimized widget or the full pane. It draws again when that changes. */
+let drawn: Depth = 'glance'
+
+/** Brings an open pane up to date with what it draws; a closed one, or one behind another tab, loads nothing. */
+async function refreshOpenPane($: EngineInterface): Promise<void> {
+  const pane = (await $.ui.panes()).find(item => item.id === PANE)
+  if (pane?.isPlaced && (drawn === 'glance' || pane.isShown)) {
+    await refresh($, drawn)
+  }
+}
+
+/**
+ * Runs `tick` every minute, first after a random part of one: a plugin update restarts the timers of
+ * every open session in the same second, and without it they would all call Stella together (STE-7687).
+ */
+function everyMinute($: EngineInterface, tick: () => void): void {
+  const delay = MIN_TIMER_DELAY_MS + Math.random() * (REFRESH_MS - MIN_TIMER_DELAY_MS)
+  $.clock.after(Math.floor(delay), () => {
+    tick()
+    $.clock.every(REFRESH_MS, tick)
+  })
+}
+
 export const register: Register = (on, options) => {
   const isAutomatic = options.openPaneAutomatically !== false
 
@@ -67,10 +102,11 @@ export const register: Register = (on, options) => {
   // so the pane opens on whichever comes last: the session's start or Desktop attaching.
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'stella', description: 'Open the Stella pane: your tasks, what waits for you' })
-    void refresh($).then(() => openBesideTheChat($, isAutomatic))
+    // The project and this session's task only: the pane loads its lists when it is drawn.
+    void refresh($, 'session').then(() => openBesideTheChat($, isAutomatic))
     void checkForUpdate($)
-    $.clock.every(REFRESH_MS, () => {
-      void isOpen($).then(open => (open ? refresh($) : undefined))
+    everyMinute($, () => {
+      void refreshOpenPane($)
       void checkComments($) // With the pane closed too: the session needs to hear about comments.
     })
     return next(e)
@@ -78,7 +114,7 @@ export const register: Register = (on, options) => {
 
   on('session.attach', { surface: 'desktop' }, async ($, e, next) => {
     const attached = await next(e)
-    void refresh($).then(() => openBesideTheChat($, isAutomatic))
+    void refresh($, 'session').then(() => openBesideTheChat($, isAutomatic))
     return attached
   })
 
@@ -135,10 +171,17 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const ui = $.ui.resolve(e)
     const snap = await snapshot($)
-    if (e.props.placement === 'widget') {
+    const now = await $.clock.now()
+    const depth: Depth = e.props.placement === 'widget' ? 'glance' : 'pane'
+    drawn = depth
+    if (isDue(snap.load, depth, now)) {
+      // Not from here: a drawing may not write the state a load fills.
+      $.clock.after(1, () => void loadIfDue($, depth))
+    }
+    if (depth === 'glance') {
       return drawGlance(ui, snap)
     }
     const notice = await updateSnapshot($)
-    return drawPane($, ui, snap, notice, Math.max(20, e.props.bodyColumns), await $.clock.now())
+    return drawPane($, ui, snap, notice, Math.max(20, e.props.bodyColumns), now)
   })
 }

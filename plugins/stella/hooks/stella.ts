@@ -14,8 +14,24 @@ import type {
 
 /** The Stella MCP server as the stella plugin connects it (/mcp lists it so). */
 export const SERVER = 'plugin:stella:stella'
-/** Closed tasks (ProgressStatusChoices.CLOSED) are left out of the lists. */
-const CLOSED = 2
+/** How often the pane loads its data again while it is open. */
+export const REFRESH_MS = 60_000
+/** The fields of a task the lists, the widget and this session's card draw (`get_tasks(fields=…)`). */
+const TASK_FIELDS = [
+  'title',
+  'status',
+  'status_title',
+  'status_type',
+  'activity',
+  'activity_status_label',
+  'priority',
+  'priority_value',
+  'assigned_to',
+  'waiting',
+  'ci.status',
+  'url',
+  'pr_url',
+]
 
 // Shaped values: bump the tag when a value's fields change, so a reload declines old data.
 const SHAPE = 'v1'
@@ -37,6 +53,7 @@ export const load = atom({ plugin: 'stella', key: 'load' } as const, {
   isLoading: false,
   error: null,
   refreshedAt: null,
+  paneAt: null,
 } satisfies LoadState)
 export const busy = atom({ plugin: 'stella', key: 'busy' } as const, null)
 export const drafts = atom({ plugin: 'stella', key: 'drafts' } as const, {})
@@ -225,20 +242,82 @@ export async function chooseProject($: EngineInterface, key: string): Promise<vo
   if (repo) {
     await $.store.set(`project:${repo}`, key)
   }
-  await refresh($)
+  await refresh($, 'pane', true)
 }
 
-let inFlight: Promise<void> | null = null
+/**
+ * How much a load fetches (STE-7687). A plugin update reloads the plugin in every open session at
+ * once, so each session loads only what it draws:
+ * - `session`: which project and task this session belongs to. No call once `$.state` knows them.
+ * - `glance`: what the minimized widget draws, this session's task and the waiting count.
+ * - `pane`: the full pane's lists too.
+ */
+export type Depth = 'session' | 'glance' | 'pane'
+const RANK: Record<Depth, number> = { session: 0, glance: 1, pane: 2 }
 
-/** Reloads every view from Stella; a call while a reload runs waits for that one. */
-export function refresh($: EngineInterface): Promise<void> {
-  inFlight ??= reload($).finally(() => {
-    inFlight = null
-  })
-  return inFlight
+let inFlight: { depth: Depth; done: Promise<void> } | null = null
+/** When a load of that depth last began, so a failing one is not started again by its own redraw. */
+const triedAt: Partial<Record<Depth, number>> = {}
+
+/**
+ * Loads from Stella; a call while a load of at least that depth runs waits for that one. After a
+ * change (`isChanged`) it loads again behind the running one, which may have read the old state.
+ */
+export function refresh($: EngineInterface, depth: Depth = 'pane', isChanged = false): Promise<void> {
+  if (!isChanged && inFlight && RANK[inFlight.depth] >= RANK[depth]) {
+    return inFlight.done
+  }
+  const before = inFlight?.done ?? Promise.resolve()
+  const started = {
+    depth,
+    done: before
+      .then(() => reload($, depth))
+      .finally(() => {
+        if (inFlight === started) {
+          inFlight = null
+        }
+      }),
+  }
+  inFlight = started
+  return started.done
 }
 
-async function reload($: EngineInterface): Promise<void> {
+/**
+ * Whether drawing the pane at this depth needs a load now. The widget loads by itself only while it
+ * has nothing to show: after a plugin update many widgets draw at once, and the timer, which runs at
+ * another moment in each session, brings theirs up to date.
+ */
+export function isDue(state: LoadState, depth: Depth, now: number): boolean {
+  const tried = triedAt[depth] ?? null
+  if (depth === 'glance') {
+    return state.refreshedAt === null && tried === null
+  }
+  return [state.paneAt ?? null, tried].every(at => at === null || now - at >= REFRESH_MS)
+}
+
+/** How long to wait for a drawing that still runs before its load is tried again. */
+const DRAWING_MS = 50
+
+/**
+ * Loads what the pane draws at this depth when it is due (`isDue`, asked again: draws come in
+ * bursts). For a timer the drawing set: while that drawing still runs the engine refuses state
+ * writes, so the first one is tried here, before a load begins and counts as tried.
+ */
+export async function loadIfDue($: EngineInterface, depth: Depth): Promise<void> {
+  if (!isDue(await read($, load), depth, await $.clock.now())) {
+    return
+  }
+  try {
+    await update($, load, state => ({ ...state, isLoading: true }))
+  } catch {
+    $.clock.after(DRAWING_MS, () => void loadIfDue($, depth))
+    return
+  }
+  await refresh($, depth)
+}
+
+async function reload($: EngineInterface, depth: Depth): Promise<void> {
+  triedAt[depth] = await $.clock.now()
   await update($, load, state => ({ ...state, isLoading: true }))
   try {
     if (!(await read($, projects)).length) {
@@ -253,40 +332,78 @@ async function reload($: EngineInterface): Promise<void> {
     if (!key) {
       throw new StellaError('This Stella account has no projects.')
     }
-    const email = await read($, me)
-    const [mine, waits] = await Promise.all([
-      call<{ tasks: Json[] }>($, 'get_tasks', {
-        project_key: key,
-        assigned_to_email: email,
-        activity_is_null: false,
-        order_by: '-priority',
-        limit: 50,
-      }),
-      call<{ tasks: Json[] }>($, 'get_tasks', { project_key: key, waiting_for_input: true, limit: 50 }),
-    ])
-    const open = mine.tasks.map(compactTask).filter(task => task.status_type !== CLOSED)
-    const forMe = waits.tasks
-      .map(compactTask)
-      .filter(task => task.waiting?.on === 'input' && (task.waiting.asked === email || task.assigned_to === email))
-    const items: WaitingItem[] = await Promise.all(
-      forMe.map(async task => {
-        const requests = await call<Json[]>($, 'get_task_input_requests', { project_key: key, task_slug: task.slug })
-        return { task, requests: requests.map(compactRequest) }
-      }),
-    )
-    await update($, tasks, () => open)
-    await update($, waiting, () => items)
-    await refreshCurrent($)
-    await refreshDetail($)
-    const refreshedAt = await $.clock.now()
-    await update($, load, () => ({ isLoading: false, error: null, refreshedAt }))
+    if (depth === 'session') {
+      await update($, load, state => ({ ...state, isLoading: false }))
+      return
+    }
+    const isPane = depth === 'pane'
+    await Promise.all([isPane ? refreshTasks($, key) : undefined, refreshWaiting($, key), refreshCurrent($, isPane)])
+    if (isPane) {
+      await refreshDetail($)
+      if ((await read($, view)) === 'waiting') {
+        await refreshRequests($, key)
+      }
+    }
+    const now = await $.clock.now()
+    await update($, load, state => ({
+      isLoading: false,
+      error: null,
+      refreshedAt: now,
+      paneAt: isPane ? now : (state.paneAt ?? null),
+    }))
   } catch (error) {
     await update($, load, state => ({ ...state, isLoading: false, error: describe(error) }))
   }
 }
 
-/** Reloads this session's task card and the statuses its picker offers. */
-export async function refreshCurrent($: EngineInterface): Promise<void> {
+/** Reloads the open coding tasks assigned to this person. */
+async function refreshTasks($: EngineInterface, key: string): Promise<void> {
+  const mine = await call<{ tasks: Json[] }>($, 'get_tasks', {
+    project_key: key,
+    assigned_to_email: await read($, me),
+    activity_is_null: false,
+    is_closed: false,
+    order_by: '-priority',
+    limit: 50,
+    fields: TASK_FIELDS,
+  })
+  await update($, tasks, () => mine.tasks.map(compactTask))
+}
+
+/** Reloads which tasks wait for this person; what they are asked is `refreshRequests`. */
+async function refreshWaiting($: EngineInterface, key: string): Promise<void> {
+  const email = await read($, me)
+  const waits = await call<{ tasks: Json[] }>($, 'get_tasks', {
+    project_key: key,
+    waiting_for_input: true,
+    limit: 50,
+    fields: TASK_FIELDS,
+  })
+  const forMe = waits.tasks
+    .map(compactTask)
+    .filter(task => task.waiting?.on === 'input' && (task.waiting.asked === email || task.assigned_to === email))
+  await update($, waiting, items =>
+    forMe.map(task => ({ task, requests: items.find(item => item.task.slug === task.slug)?.requests ?? [] })),
+  )
+}
+
+/** Reloads the input requests of the waiting tasks, one call per task: only for the Waiting view. */
+async function refreshRequests($: EngineInterface, key: string): Promise<void> {
+  const loaded = new Map(
+    await Promise.all(
+      (await read($, waiting)).map(async ({ task }) => {
+        const requests = await call<Json[]>($, 'get_task_input_requests', { project_key: key, task_slug: task.slug })
+        return [task.slug, requests.map(compactRequest)] as const
+      }),
+    ),
+  )
+  await update($, waiting, items =>
+    items.map(item => ({ ...item, requests: loaded.get(item.task.slug) ?? item.requests })),
+  )
+}
+
+/** Reloads this session's task card and, for the full pane, the statuses its picker offers. */
+export async function refreshCurrent($: EngineInterface, isPane = true): Promise<void> {
   const slug = await read($, currentSlug)
   if (!slug) {
     await update($, current, () => null)
@@ -294,13 +411,15 @@ export async function refreshCurrent($: EngineInterface): Promise<void> {
   }
   const key = projectOfSlug(slug)
   const [task, listed] = await Promise.all([
-    call<Json>($, 'get_task', { project_key: key, slug }),
-    call<Json[]>($, 'get_task_statuses', { project_key: key }),
+    call<Json>($, 'get_task', { project_key: key, slug, fields: TASK_FIELDS }),
+    isPane ? call<Json[]>($, 'get_task_statuses', { project_key: key }) : null,
   ])
-  await update($, current, () => ({ ...compactTask(task), description: null }))
-  await update($, statuses, () =>
-    listed.map(item => ({ name: String(item.name), title: String(item.title ?? item.name) })),
-  )
+  await update($, current, () => compactTask(task))
+  if (listed) {
+    await update($, statuses, () =>
+      listed.map(item => ({ name: String(item.name), title: String(item.title ?? item.name) })),
+    )
+  }
 }
 
 /** Reloads the selected task's detail. */
@@ -338,7 +457,7 @@ export async function workOn($: EngineInterface, slug: string): Promise<void> {
   await $.prompt.fill({ text: prompt, mode: 'replace' })
   await update($, currentSlug, () => slug)
   $.ui.toast(`${slug} claimed: its work prompt is in the prompt box.`)
-  await refresh($)
+  await refresh($, 'pane', true)
 }
 
 export async function setStatus($: EngineInterface, slug: string, statusName: string): Promise<void> {
@@ -360,7 +479,7 @@ export async function reply($: EngineInterface, requestId: number, message: stri
     return rest
   })
   $.ui.toast(isResolving ? 'Answer sent.' : 'Comment sent.')
-  await refresh($)
+  await refresh($, 'pane', true)
 }
 
 export async function createTask($: EngineInterface): Promise<void> {
@@ -382,7 +501,7 @@ export async function createTask($: EngineInterface): Promise<void> {
   const created = await call<Json>($, 'create_task', args)
   await update($, capture, () => EMPTY_CAPTURE)
   $.ui.toast(`Created ${String(created.slug ?? created.id ?? 'the task')}.`)
-  await refresh($)
+  await refresh($, 'pane', true)
 }
 
 function describe(error: unknown): string {
@@ -393,12 +512,12 @@ function describe(error: unknown): string {
   return text
 }
 
-/** Makes `slug` this session's task and loads its card. */
 /** This session's task, or null. */
 export function sessionTask($: EngineInterface): Promise<string | null> {
   return read($, currentSlug)
 }
 
+/** Makes `slug` this session's task and loads its card. */
 export async function adoptTask($: EngineInterface, slug: string): Promise<void> {
   await update($, currentSlug, () => slug.toUpperCase())
   await refreshCurrent($)
@@ -453,6 +572,10 @@ export async function snapshot($: EngineInterface): Promise<Snapshot> {
 
 export async function showView($: EngineInterface, id: PaneView): Promise<void> {
   await update($, view, () => id)
+  const key = await read($, project)
+  if (id === 'waiting' && key && (await read($, waiting)).length) {
+    await act($, 'Loading the questions…', () => refreshRequests($, key))
+  }
 }
 
 export async function selectTask($: EngineInterface, slug: string | null): Promise<void> {

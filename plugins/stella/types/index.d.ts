@@ -44,7 +44,14 @@ export type StatusOption = { name: string; title: string }
 
 export type PaneView = 'tasks' | 'waiting' | 'new'
 
-export type LoadState = { isLoading: boolean; error: string | null; refreshedAt: number | null }
+export type LoadState = {
+  isLoading: boolean
+  error: string | null
+  /** When this session's task and the waiting count were last loaded (what the minimized widget draws). */
+  refreshedAt: number | null
+  /** When the full pane's lists were last loaded; absent in a value an earlier version stored. */
+  paneAt?: number | null
+}
 
 export type CaptureDraft = { title: string; summary: string; priority: string; isMine: boolean }
 

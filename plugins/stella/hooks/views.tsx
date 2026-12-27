@@ -352,7 +352,7 @@ export function drawPane($: EngineInterface, ui: Ui, snap: Snapshot, notice: Plu
         {tab('waiting', `Waiting ${snap.waiting.length}`)}
         {tab('new', 'New task')}
       </Box>
-      <Text dimColor>{snap.busy ?? (snap.load.isLoading ? 'Loading…' : ago(snap.load.refreshedAt, now))}</Text>
+      <Text dimColor>{snap.busy ?? (snap.load.isLoading ? 'Loading…' : ago(snap.load.paneAt ?? null, now))}</Text>
       {snap.load.error && <Text color="error">{snap.load.error}</Text>}
       {currentCard($, ui, snap, width)}
       {body}

@@ -2,6 +2,8 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On, RenderSurface } from 'claude-code'
 
+import { isDue } from '../hooks/stella'
+
 const PLUGIN = 'stella'
 const PANE = {
   plugin: PLUGIN,
@@ -55,7 +57,9 @@ function answer(tool: string, args: Args): unknown {
               }),
             ],
           }
-        : { tasks: [task('STE-7'), task('STE-8', { status: 'done', status_title: 'Done', status_type: 2 })] }
+        : { tasks: [task('STE-8', { status: 'done', status_title: 'Done', status_type: 2 }), task('STE-7')].filter(
+            item => args.is_closed === undefined || args.is_closed === (item.status_type === 2),
+          ) }
     case 'get_task_input_requests':
       return [
         { id: 5, slug: 'R-5', title: 'Approve the plan?', message: 'Is the plan fine?', request_type: 'question', status: 'pending', messages: [] },
@@ -82,10 +86,21 @@ function answer(tool: string, args: Args): unknown {
 function fakeHost(on: On, branch = 'agent/ste-7-pane', origin = 'git@github.com:acme/app.git', stored: Args = {}) {
   const calls: Call[] = []
   const filled: string[] = []
+  /** What a test changes about the server: a `get_tasks` held until released, every call failing, nothing waiting. */
+  const server: { held: Promise<void> | null; isDown: boolean; isIdle: boolean } = { held: null, isDown: false, isIdle: false }
   mock.store(on, stored)
   const clock = mock.clock(on)
-  on('mcp.call', (_$, e) => {
+  on('mcp.call', async (_$, e) => {
     calls.push({ tool: e.tool, args: e.args })
+    if (server.isDown) {
+      return { value: { content: [{ type: 'text', text: 'Stella is down' }], isError: true } }
+    }
+    if (e.tool === 'get_tasks') {
+      await server.held
+      if (server.isIdle && e.args.waiting_for_input) {
+        return { value: { content: [{ type: 'text', text: '{"tasks": []}' }], isError: false } }
+      }
+    }
     const data = { result: answer(e.tool, e.args) }
     return { value: { content: [{ type: 'text', text: JSON.stringify(data) }], isError: false } }
   })
@@ -98,7 +113,7 @@ function fakeHost(on: On, branch = 'agent/ste-7-pane', origin = 'git@github.com:
     return { isFilled: true }
   })
   on('ui.toast', () => ({ value: undefined }))
-  return { calls, filled, clock }
+  return { calls, filled, clock, server }
 }
 
 test('the pane lists open coding tasks and this session task, on every surface', async ($, on) => {
@@ -116,6 +131,8 @@ test('the pane lists open coding tasks and this session task, on every surface',
   const listed = host.calls.find(call => call.tool === 'get_tasks' && !call.args.waiting_for_input)
   expect(listed?.args.assigned_to_email).toBe(ME)
   expect(listed?.args.project_key).toBe('STE')
+  // The server leaves closed tasks out: 50 done ones of a high priority would fill the page.
+  expect(listed?.args.is_closed).toBe(false)
 })
 
 test('Work on it claims the task and fills the prompt box', async ($, on) => {
@@ -196,13 +213,21 @@ async function startOnDesktop($: Engine, on: On, origin: string, isAttachedLater
 }
 
 /** Starts a Desktop session the way Claude Desktop does, recording each pane open with its seat. */
-async function startOnDesktopWith($: Engine, on: On, origin: string, isAttachedLater = false, stored: Args = {}) {
-  const host = fakeHost(on, 'main', origin, stored)
+async function startOnDesktopWith(
+  $: Engine,
+  on: On,
+  origin: string,
+  isAttachedLater = false,
+  stored: Args = {},
+  branch = 'main',
+) {
+  const host = fakeHost(on, branch, origin, stored)
   const opened: Opened[] = []
+  const seat = { isShown: true }
   let surfaces: RenderSurface[] = isAttachedLater ? [] : ['desktop']
   on('command.register', () => ({ value: { command: 'stella' } }))
   on('session.surfaces', () => ({ value: surfaces }))
-  on('ui.panes', () => ({ value: opened.map(open => ({ id: open.id, title: 'Stella', isShown: true, isFocused: false, isPlaced: true })) }))
+  on('ui.panes', () => ({ value: opened.map(open => ({ id: open.id, title: 'Stella', isShown: seat.isShown, isFocused: false, isPlaced: true })) }))
   on('ui.open', (_$, e) => {
     opened.push({ id: e.id, placement: e.placement, focus: e.focus })
     return { value: { isPlaced: true } }
@@ -219,7 +244,7 @@ async function startOnDesktopWith($: Engine, on: On, origin: string, isAttachedL
     await $.session.attach({ surface: 'desktop', clientId: 'desktop:default' })
     await host.clock.advance(1)
   }
-  return { opened, host }
+  return { opened, host, seat }
 }
 
 test('Desktop opens the pane by itself in a checkout that belongs to Stella', async ($, on) => {
@@ -268,4 +293,189 @@ test('the openPaneAutomatically option off keeps the pane closed', { options: { 
   const opened = await startOnDesktop($, on, 'https://github.com/acme/app.git')
 
   expect(opened).toEqual([])
+})
+
+const WIDGET = { ...PANE, props: { ...PANE.props, placement: 'widget' } } as const
+const APP = 'https://github.com/acme/app.git'
+
+/** Counts the calls per Stella tool since the last `calls.length = 0`. */
+function counted(calls: Call[]): Record<string, number> {
+  const counts: Record<string, number> = {}
+  for (const { tool } of calls) {
+    counts[tool] = (counts[tool] ?? 0) + 1
+  }
+  return counts
+}
+
+// STE-7687: a plugin update starts the plugin again in every open session at once.
+test('a session start loads no tasks, and none again once the session knows its project', async ($, on) => {
+  const { host, opened } = await startOnDesktopWith($, on, APP, true)
+
+  expect(opened).toEqual([{ id: 'stella', placement: 'widget', focus: undefined }])
+  expect(counted(host.calls)).toEqual({ list_projects: 1, list_repo_connectors: 1 })
+
+  host.calls.length = 0
+  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
+  await host.clock.advance(1)
+  expect(host.calls).toEqual([])
+})
+
+test('a closed pane loads nothing by the minute', async ($, on) => {
+  const { host, opened } = await startOnDesktopWith($, on, APP, false, { paneDismissed: true })
+  expect(opened).toEqual([])
+
+  host.calls.length = 0
+  await host.clock.advance(180_000)
+  expect(host.calls).toEqual([])
+})
+
+test('the minimized widget loads this session task and the waiting count, not the lists', async ($, on) => {
+  const { host } = await startOnDesktopWith($, on, APP, false, {}, 'agent/ste-7-pane')
+  host.calls.length = 0
+  const ui = await $.ui.mount({ ...WIDGET, surface: 'desktop' })
+  await host.clock.advance(1)
+
+  expect(await ui.find({ type: 'Text', text: /STE-7 · In Progress · 1 waiting/ })).toBeDefined()
+  expect(counted(host.calls)).toEqual({ get_task: 1, get_tasks: 1 })
+  expect(host.calls.find(call => call.tool === 'get_tasks')?.args.waiting_for_input).toBe(true)
+
+  // Every minute the same two calls and the comment watcher's, and none because it was drawn again.
+  await host.clock.advance(120_000)
+  expect(counted(host.calls)).toEqual({ get_task: 3, get_tasks: 3, list_comments: 2 })
+  await ui.unmount()
+})
+
+test('expanding the pane loads its lists, and the minute timer keeps them up to date', async ($, on) => {
+  const { host, seat } = await startOnDesktopWith($, on, APP)
+  const ui = await $.ui.mount({ ...WIDGET, surface: 'desktop' })
+  await host.clock.advance(1)
+  host.calls.length = 0
+  await ui.redraw(PANE.props)
+  await host.clock.advance(1)
+
+  expect(await ui.find({ key: 'task-STE-7' })).toBeDefined()
+  expect(counted(host.calls).get_tasks).toBe(2)
+  expect(counted(host.calls).get_task_input_requests).toBeUndefined()
+
+  host.calls.length = 0
+  await host.clock.advance(60_000)
+  expect(counted(host.calls).get_tasks).toBe(2)
+
+  // Behind another pane's tab nobody sees the lists.
+  seat.isShown = false
+  host.calls.length = 0
+  await host.clock.advance(60_000)
+  expect(counted(host.calls).get_tasks).toBeUndefined()
+  await ui.unmount()
+})
+
+test('the minute timer first runs at a moment of its own, within the first minute', async ($, on) => {
+  const { host } = await startOnDesktopWith($, on, APP)
+  host.calls.length = 0
+  await host.clock.advance(4_990)
+  expect(host.calls).toEqual([])
+  // Every session of a plugin update would otherwise call at exactly 60 s.
+  await host.clock.advance(55_008)
+  expect(counted(host.calls)).toEqual({ get_tasks: 1 })
+})
+
+test('a drawing that takes long does not lose the load it started', async ($, on) => {
+  const host = fakeHost(on)
+  // Holds the first drawing open, as a busy machine does, while its timer fires.
+  let held = 0
+  on('state.get', async (_$, e, next) => {
+    if (e.key === 'pluginUpdate' && held === 0) {
+      held += 1
+      await host.clock.advance(5)
+    }
+    return next(e)
+  })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await host.clock.advance(100)
+
+  expect(held).toBe(1)
+  expect(await ui.find({ key: 'task-STE-7' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a change made while the pane loads is loaded behind it', async ($, on) => {
+  const { host } = await startOnDesktopWith($, on, APP)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'refresh' })
+  await ui.press({ key: 'tab-new' })
+  await ui.input({ key: 'new-title', text: 'Fix the flaky test', kind: 'change' })
+  let release = () => {}
+  host.server.held = new Promise(resolve => {
+    release = resolve
+  })
+  host.calls.length = 0
+  await host.clock.advance(60_000) // The minute timer's load asked for the tasks and waits.
+  expect(counted(host.calls).get_tasks).toBe(2)
+  const pressed = ui.press({ key: 'create' })
+  await host.clock.advance(1)
+  release()
+  await pressed
+
+  const created = host.calls.findIndex(call => call.tool === 'create_task')
+  expect(created).toBeGreaterThan(0)
+  expect(counted(host.calls.slice(created)).get_tasks).toBe(2)
+  await ui.press({ key: 'tab-tasks' })
+  await ui.unmount()
+})
+
+test('the Waiting view keeps the error of a failed load while it has nothing to ask for', async ($, on) => {
+  const host = fakeHost(on)
+  host.server.isIdle = true
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'refresh' })
+  host.server.isDown = true
+  await ui.press({ key: 'refresh' })
+  await ui.press({ key: 'tab-waiting' })
+
+  expect(await ui.find({ type: 'Text', text: /Stella is down/ })).toBeDefined()
+  await ui.press({ key: 'tab-tasks' })
+  await ui.unmount()
+})
+
+test('the questions of waiting tasks load with the Waiting view', async ($, on) => {
+  const host = fakeHost(on)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'refresh' })
+  expect(counted(host.calls).get_task_input_requests).toBeUndefined()
+
+  await ui.press({ key: 'tab-waiting' })
+  expect(counted(host.calls).get_task_input_requests).toBe(1)
+  expect(await ui.find({ key: 'reply-5' })).toBeDefined()
+
+  await ui.press({ key: 'refresh' })
+  expect(counted(host.calls).get_task_input_requests).toBe(2)
+  await ui.press({ key: 'tab-tasks' })
+  await ui.unmount()
+})
+
+test('a failing load is not started again by the drawing that shows its error', async ($, on) => {
+  let calls = 0
+  mock.store(on)
+  const clock = mock.clock(on)
+  on('mcp.call', () => {
+    calls += 1
+    return { value: { content: [{ type: 'text', text: 'Project not found' }], isError: true } }
+  })
+  on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await clock.advance(5_000)
+
+  expect(await ui.find({ type: 'Text', text: /Project not found/ })).toBeDefined()
+  expect(calls).toBe(1)
+  await ui.unmount()
+})
+
+test('a widget that already has data waits for the timer, an expanded pane loads once its lists are a minute old', () => {
+  const now = 10_000_000
+  const state = { isLoading: false, error: null, refreshedAt: 1, paneAt: now - 59_000 }
+
+  expect(isDue(state, 'glance', now)).toBe(false)
+  expect(isDue(state, 'pane', now)).toBe(false)
+  expect(isDue(state, 'pane', now + 1_000)).toBe(true)
+  expect(isDue({ ...state, paneAt: undefined }, 'pane', now)).toBe(true) // Stored by an earlier version.
 })
