@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "0.6.26",
+      "date": "2026-12-27",
+      "changes": [
+        "The Stella skill says that a result in get_estimate_quality's value block is one delivered decision, not one driver, and that the rate says nothing about retention, expansion, pipeline or a driver without a metric."
+      ]
+    },
+    {
+      "version": "0.6.24",
+      "date": "2026-12-27",
+      "changes": [
+        "The Stella skill says when a decision stayed below its low estimate and why (get_opportunity: miss, miss_reason), that the insight about it is no evidence for the problem (miss_note_slugs), and how earlier value estimates turned out (get_estimate_quality: value)."
+      ]
+    },
+    {
       "version": "0.6.23",
       "date": "2026-12-27",
       "changes": [
