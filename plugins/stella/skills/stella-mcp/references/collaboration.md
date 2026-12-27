@@ -162,9 +162,30 @@ sandbox will block.
 
 Returns: `{ artifact_id, slug, title, url, version, access, ... }`. Give the user `url` (sign-in required).
 
-**list_artifacts(project_key, search?, include_archived?)**, **get_artifact(project_key, artifact_id, include_html?, version?)**
+**list_artifacts(project_key, search?, include_archived?)**, **get_artifact(project_key, artifact_id, include_html?, version?, file_path?, offset?, limit?)**
 Metadata, versions, view stats and open comment count. `include_html=true` returns the HTML (the entry page of a
-multi-file version). Multi-file versions also list `entry_path` and `files` (path, size, content type).
+multi-file version). Multi-file versions also list `entry_path` and `files` (path, size, content type). `file_path`
+returns that one file (`index.html` for a single page) in parts: pass `next_offset` as `offset` until it is null.
+
+#### From a Claude design to a task
+
+A clickable prototype keeps the behaviour that pictures lose. Comments belong in Claude while you design and in Stella
+once it is proposed; nothing syncs them.
+
+1. **Collect the files**: every page of the design **and `support.js`**. Claude Design pages (`.dc.html`) load
+   `./support.js`, a runtime of about 230 KB that is not listed among the design's own files. Without it the page stays
+   empty. Name the start page `index.html`, or pass `entry_path`. Demo data only, no secrets.
+2. **Write the screens while you build**: `[{"page": "/ideas/", "state": "compact", "steps": [{"action": "click",
+   "target": "Compact"}]}]`. The start page has `"steps": []`.
+3. **Publish**: zip the files, `request_upload_url`, POST the zip to it, `publish_artifact(upload_id=…)`. Do not pass a
+   large runtime inline in `files`: all of it would go through the model. It must not be `private`.
+4. **Attach**: `attach_task_prototype(slug, artifact_id, screens)`. It starts as proposed; a person approves it on the task
+   page. A draft task works too.
+5. **Change it**: `publish_artifact(artifact_id=…)`, then attach again with the new list. The approved version stays the
+   target until the new one is approved.
+
+If the chat cannot reach Stella to upload the zip: export the design as HTML in Claude, upload it on the Artifacts page,
+and attach it by its id.
 
 **get_artifact_comments(project_key, artifact_id, include_resolved?)**
 Threads with the quoted text each comment is anchored to, so you can address feedback and republish.
