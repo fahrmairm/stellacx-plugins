@@ -53,7 +53,7 @@ Every new opportunity and solution gets a task "Validate: <title>" with the `val
 | **Recommendation** | `go`, `needs_experiment`, `park` or `kill`, with the reason and a summary of the evidence; for `go` or `needs_experiment` on an opportunity of size M or larger, what it is worth is recorded first as value drivers | agent | `validation_recommend` |
 | **Needs decision** | the gate `validation_decision`: the task's owner or a project admin decides, for every size | person | `validation_decide`, or the task page |
 | **Waiting for experiment** | after `needs_experiment`: a theory insight and an "Experiment:" task with the approved block; the verdict brings the task back to Needs decision | — | the experiment's own tools |
-| **Proposing solutions** | after `go` on an opportunity: propose one or more solutions and link them to it; each gets its own validate task | agent | `create_solution(opportunity_slugs=[...])` |
+| **Proposing solutions** | after `go` on an opportunity: propose one or more solutions as draft tasks on it and check each: verdict, size and the share of the value it captures | agent | `add_solution`, then `update_task(decision_check={...})` |
 | **Decided** | `go` (status of type approved; a solution's implement task is filed, not dispatched), `park` (blocked) or `kill` (declined), each with a Decision | — | — |
 
 Rules:

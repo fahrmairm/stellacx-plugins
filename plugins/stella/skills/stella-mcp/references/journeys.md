@@ -187,7 +187,10 @@ date, or epic ETA, of open tasks on its mappings, their solutions and the versio
 `grade` (`late`: a date set by hand misses the commitment, or it lies before the projected finish range; `at_risk`: it
 lies inside the range; null for `undated`), `message` and `object`). A slip is the `forecast_slip` entry in `conflicts`, not a field; `work_before_start` (late) means open leaf tasks behind the version are due before its `planned_start`, so date the work or move the start. **get_roadmap(shipped_since?, include_siblings=false)** returns `items` (planned versions by target date, then
 standalone opportunities with `kind` "opportunity": work that belongs to no version), `goal_groups`, `unscheduled`,
-the `goals` (end dates) and `opportunities` (windows, e.g. campaigns) to plan against, and `timeline`. An open
+the `goals` (end dates) and `opportunities` (windows, e.g. campaigns) to plan against, and `timeline`. Every
+planned item carries `value` (`decided` and `if_chosen`: yearly value range, payback, the solutions behind it): never
+add `if_chosen` to `decided` or its `hours` to `remaining_hours`, and read `counted_under`, `withheld` and `notes` before
+you call a value missing. An open
 opportunity is an item with `on_roadmap` true (`update_opportunity(on_roadmap=true)`; `false` removes it) or, with
 `on_roadmap` null, while it has a window that has not ended; one linked to a planned version counts under that
 version. Every item names its `goal_group` (the goal with the earliest end date it serves, or null) and

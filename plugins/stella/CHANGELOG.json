@@ -1,6 +1,20 @@
 {
   "versions": [
     {
+      "version": "0.6.21",
+      "date": "2026-12-27",
+      "changes": [
+        "get_roadmap returns what each roadmap item is expected to be worth a year and when it pays back (value), and the stella-mcp skill says how to read it."
+      ]
+    },
+    {
+      "version": "0.6.20",
+      "date": "2026-12-26",
+      "changes": [
+        "The Stella skills check a proposed solution in one step: the verdict together with its size and the share of the opportunity's value it captures (update_task decision_check). After a go on an opportunity, solutions are proposed as drafts (add_solution) and each is checked."
+      ]
+    },
+    {
       "version": "0.6.19",
       "date": "2026-12-26",
       "changes": [

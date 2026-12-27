@@ -303,6 +303,15 @@ Approves a mock (`decision="approve"`) or sends it back (`decision="redraw"`, `n
 **generate_solution_mock(slug, page=None, state=None, cap_usd=None, connector_id=None)**
 Has the project's coding agent generate a mock-up for the solution in one agent run: it builds the page from the repository's own components and design context, screenshots it and Stella attaches the PNG as a `proposed` mock labelled by `page` and `state` (HTML the run hands over is published as an artifact). Leave `page` and `state` out to let the agent choose; `cap_usd` lowers the spend cap of this mock (the result's `max_cap_usd` is the limit; a run above it attaches nothing). Runs in the background: the result carries `task_slug`, and `worker` with `warnings` when no machine is there to take the run yet; read the outcome with `get_task` (`results.mock`, `results.artifact`, `results.run_id`, `results.cost_usd`, or the error and its reason, with the solution unchanged). Every run adds a mock and replaces none. Refused while another generation of the solution runs, for a project without a repository connector, and when no agent of the project can run code on that repository.
 
+**add_solution(slug, title, summary)** proposes a solution on opportunity `slug`: a draft task nobody starts until a person chooses it with `decide_opportunity`. Set alternatives against each other with `update_task(slug, rival_slugs=[...])`.
+
+**Checking a proposed solution**: `update_task(slug=<the draft>, decision_check={"verdict": "holds_up" | "unclear" | "doubtful" | "refuted", "summary": ..., "speaks_for": [...], "speaks_against": [...], "size": "M", "shares": [{"opportunity_slug": ..., "low": 0.2, "mid": 0.4, "high": 0.6, "reason": ...}]})`. It is stored as a whole or refused:
+- `size` (XS to XXL) is needed while the draft has no estimate.
+- `holds_up` and `unclear` need a share (0 to 1 of the yearly value) with a reason for each open opportunity of the draft that has a value. An assumed share is fine when the reason says so. A share a person set stays.
+- Send no cost, value or payback: Stella computes them (`get_solution_roi`).
+
+On the page, "Check this idea" has an agent do the same once the problem is decided.
+
 **create_solution()**
 | Parameter | Required | Type | Description |
 |-----------|----------|------|-------------|
