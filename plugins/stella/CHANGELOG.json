@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "0.7.5",
+      "id": "STE-7582",
+      "date": "2026-12-28",
+      "changes": [
+        "The Stella skill explains the final check of an epic: once every subtask is closed, its lead reports with report_final_check which of the epic's own acceptance criteria are met, and the epic closes only when all are."
+      ]
+    },
+    {
       "version": "0.7.4",
       "id": "STE-7720",
       "date": "2026-12-27",
