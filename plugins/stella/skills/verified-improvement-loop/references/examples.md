@@ -38,6 +38,9 @@ A coding task's acceptance criterion says "checkout p95 under 600 ms with the ta
                   "read": "the shop's order audit report, rows with a wrong tax amount",
                   "baseline": 0, "tolerance_kind": "failure_count_ceiling", "failure_count_ceiling": 0}],
   "window": {"length_days": 3},
+  "proof": {"mode": "window",
+            "why_not_before_merge": "a load test on staging has neither the real carts nor the real cache hit rate",
+            "why_window": "the cache fills over the day, so one run would read a cold cache"},
   "max_fix_rounds": 2,
   "flag": {"name": "checkout_tax_cache", "how_to_disable": "turn the flag off"}
 }

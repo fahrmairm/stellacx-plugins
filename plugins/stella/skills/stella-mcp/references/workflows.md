@@ -132,28 +132,48 @@ create_opportunity(
     insight_slugs=["STE-179", "STE-180"]
 )
 
-# 4. Create solution for opportunity
-create_solution(
-    project_key="STE",
-    title="Implement quick-start wizard",
-    summary="Single-page setup with smart defaults",
-    description="Implementation details...",
-    opportunity_slugs=["STE-50"]
-)
-# Creating an opportunity or solution files its validate task "Validate: <title>" (ADR 0006,
-# where switched on). Its agent triages it, links evidence and recommends; a person decides with
-# validation_decide. See strategy.md "Idea validation". A solution-shaped opportunity is turned
-# into a solution with reframe_opportunity_as_solution(slug, problem_text="...").
+# Creating an opportunity files its validate task "Validate: <title>" (ADR 0006, where switched
+# on). Its agent triages it, links evidence and recommends; a person decides with
+# validation_decide. See strategy.md "Idea validation".
 
-# 4b. Link an existing task to the opportunity (a task linked elsewhere keeps that
+# 3b. Size M or larger: what solving it is worth per year (needed before a "go")
+create_value_driver(
+    project_key="STE", opportunity_slug="STE-50", driver_type="cost_to_serve",
+    params={"baseline": 400, "projected": {"low": 300, "mid": 200, "high": 100},
+            "cost_per_unit": 12, "periods_per_year": 1},
+    reason="Assumed: support estimates 400 setup tickets a year at 12 EUR each"
+)
+
+# 4. Propose solutions on it: draft tasks nobody can start yet
+add_solution(project_key="STE", slug="STE-50", title="Quick-start wizard",
+             summary="Single-page setup with smart defaults")            # -> task_slug STE-51
+create_task(project_key="STE", title="Setup by importing a template", is_draft=True,
+            content_type="opportunity", content_slug="STE-50", rival_slugs=["STE-51"])  # -> STE-52
+
+# 4a. Check each: does it hold up, how big is it, which share of the value does it capture
+update_task(project_key="STE", slug="STE-51", decision_check={
+    "verdict": "holds_up", "summary": "Most drop-offs are in steps 3 to 6, which it removes",
+    "speaks_for": ["5 of 8 reviews name the number of steps"], "speaks_against": ["Defaults do not fit every team"],
+    "ui_change": True, "size": "M",
+    "shares": [{"opportunity_slug": "STE-50", "low": 0.3, "mid": 0.5, "high": 0.7, "reason": "Assumed: half of the tickets are about these steps"}]
+})
+get_solution_roi(project_key="STE", opportunity_slug="STE-50")   # cost, value per year, payback
+
+# 4b. The person's decision: one per opportunity. STE-52 closes as superseded
+decide_opportunity(project_key="STE", slug="STE-50", outcome="build", chosen_slugs=["STE-51"],
+                   measure={"label": "Setup tickets per year", "before": "400", "goal": "200"})
+# STE-51 is now a normal task: add acceptance criteria, then dispatch or claim it. Once it is live a
+# person answers record_opportunity_result(...) and, later, record_realized_value(...).
+
+# 5. Link an existing task to the opportunity (a task linked elsewhere keeps that
 #     primary link and gets an additional link here)
 update_opportunity(project_key="STE", slug="STE-50", add_task_slugs=["STE-1696"])
 
-# 5. Link solution to goal
+# 6. Link the opportunity to a goal
 update_goal(
     project_key="STE",
     slug="STE-1",
-    add_solution_slugs=["STE-51"]
+    add_opportunity_slugs=["STE-50"]
 )
 ```
 
@@ -195,4 +215,4 @@ experiment_set_outcome(project_key="STE", slug="STE-<task>", outcome="verified",
 
 Do not write `phase` or `verdict` with `update_task`: the outcome tools set them and act on them. A coding task's own acceptance criterion that can only be read in production is not an experiment: register it as a custom check under `results.verification` on that task and use `verification_record_reading` / `verification_set_outcome` (most coding tasks need none; the standard check after deploy covers them). The full loop for people new to Stella is the `verified-improvement-loop` skill.
 
-Gaps (as of 2026-11-25): baseline, kill threshold and guardrails have no Metric fields; they stay in `results.experiment`. Attach an assumption (`theory` insight) to the solution under test with `create_solution(insight_slugs=[...])` or `update_solution(add_insight_slugs=[...])`. `get_solution` returns `task_slugs`, so tasks linked to a solution are visible via MCP.
+Gaps (as of 2026-11-25): baseline, kill threshold and guardrails have no Metric fields; they stay in `results.experiment`. Attach an assumption (`theory` insight) to the opportunity it is about with `update_opportunity(add_insight_slugs=[...])` (a `Solution` record: `update_solution(add_insight_slugs=[...])`). `get_solution` returns `task_slugs`, so tasks linked to a solution are visible via MCP.

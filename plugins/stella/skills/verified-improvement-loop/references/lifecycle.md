@@ -40,7 +40,7 @@ Windows are whole days, so XS and S register `window.length_days: 1`, M at most 
 **Scriptable custom check: a check script reads it (STE-2781).** When the reading is one request and a comparison, commit an executable script under `.stella/checks/` in the task's pull request and set `"check": {"script": ".stella/checks/<name>"}` in the block before the window opens. The local helper runs it before each verification wake's model, in a sandbox; a `pass` or `fail` with a reading ends the wake without a model call (at window end a `pass` verifies), anything else wakes the agent. See `check-scripts.md`.
 <!-- /stella-skill -->
 
-A hypothesis that needs **7 days or more**, or adoption, behaviour or KPI movement, lives on a `theory` insight or a solution, and its experiment gets **its own task**: "Experiment: <short hypothesis>", linked to that insight or solution, `kind: "product"`. The implementation tasks may be its predecessors; the experiment task is **never a predecessor** of anything (its successors would stay Blocked for the whole window). A passive experiment task opens its window with `experiment_start_window`.
+A hypothesis that needs **7 days or more**, or adoption, behaviour or KPI movement, lives on a `theory` insight (or an older `Solution` record), and its experiment gets **its own task**: "Experiment: <short hypothesis>", linked to it, `kind: "product"`. The implementation tasks may be its predecessors; the experiment task is **never a predecessor** of anything (its successors would stay Blocked for the whole window). A passive experiment task opens its window with `experiment_start_window`.
 
 Stella enforces the cap on custom checks (STE-2780): a window longer than the estimate's cap on a quickfix, implement or implement_solution task (not `kind: "product"`, not titled "Experiment:") is clipped to the cap (whole days: XS/S 1, M 3) when the block is registered and when the window opens or restarts, and `warnings` says so; `window.override_reason: "<why>"` keeps a longer window, and `window.clipped` records a clip. Otherwise Stella only nudges: `create_task`, `update_task` and `experiment_start_window` return `warnings` (the call still succeeds) for a custom check's window over its estimate's cap, `kind: "product"` on an implementation task (quickfix, implement, implement_solution), or an experiment task set as a predecessor. The task page and the first verifying wake show the same hint.
 
@@ -58,7 +58,7 @@ A coding task without a custom check passes (b) and (c) through its declared sta
 
 ### Moving a running window to an experiment task
 
-1. Create the "Experiment: ..." task linked to the insight or solution, with the implementation task as its predecessor.
+1. Create the "Experiment: ..." task linked to the insight (or older `Solution` record), with the implementation task as its predecessor.
 2. Copy the block. Stella stamps a new `registered_at` and refuses a backdated window, so open the window now with `length_days` rounded up to the original end.
 3. Re-record the readings taken so far on the new task.
 4. Close the source task once its custom check passes.
@@ -68,7 +68,7 @@ A coding task without a custom check passes (b) and (c) through its declared sta
 
 An **experiment** block (`results.experiment`) is complete when it has `primary.metric`, `primary.direction` (`increase`/`decrease`, or `up`/`higher` and `down`/`lower`), `primary.baseline`, `primary.target`, `primary.kill`, at least one guardrail with a tolerance (`tolerance_value`, `ceiling`, `floor`, `failure_count_ceiling` or `bound`) and `window.length_days` (default 7).
 
-A **custom check** (`results.verification`) is complete with `primary.metric`, `primary.direction`, `primary.target` (the threshold that passes), `primary.kill` (the line at which the change is undone) and `window.length_days`. `primary.baseline` is needed only when the check reads the metric against today's value (`primary.kill_trajectory: "linear"`). A guardrail is optional; each one given needs a tolerance.
+A **custom check** (`results.verification`) is complete with `primary.metric`, `primary.direction`, `primary.target` (the threshold that passes), `primary.kill` (the line at which the change is undone) and `window.length_days`. `primary.baseline` is needed only when the check reads the metric against today's value (`primary.kill_trajectory: "linear"`). A new check also needs `proof`: `mode` (`probe` or `window`), `why_not_before_merge` and, for a window, `why_window` (a probe names its `check.script`), or it is refused. A guardrail is optional; each one given needs a tolerance.
 
 Targets, kills and `bound` may be text such as "at most 979 ms" or "under 0.2%" (or `{"comparator": "at_most", "value": 979, "unit": "ms"}`); unreadable text is listed in `missing`. Stella:
 - stamps `registered_at` with its own clock the first time a complete block is saved;

@@ -60,33 +60,31 @@
   - Derived from: Insights 1 & 2
   - Customer Value: 0.9 (high impact on first impression)
   - Business Value: 0.8 (affects conversion)
-  - Effort: 2 (LOW)
+  - Effort: 3 (MEDIUM), size M, so also a value driver: `conversion` on the metric "sign-up completion", now 35 % → 42 / 48 / 55 % × 20,000 sign-ups started per year × €4 each = €5,600 / €10,400 / €16,000 per year
 - Opportunity 2: "Amplify sense of achievement after workouts"
   - Derived from: Insight 3
   - Customer Value: 0.7 (nice-to-have)
   - Business Value: 0.6 (retention impact)
-  - Effort: 1 (MINIMAL)
+  - Effort: 1 (MINIMAL), size S: the scores are enough
 
-**Step 7: Propose Solutions**
+**Step 7: Propose and Check Solutions** (draft tasks on their opportunity)
 - Solution 1: "Guest mode with delayed signup"
-  - Addresses: Opportunity 1
-  - Desirability: 0.9 (users prefer trying before committing)
-  - Viability: 0.8 (increases trial conversions)
-  - Feasibility: 0.9 (straightforward implementation)
+  - On: Opportunity 1
+  - Check: holds up (users prefer trying before committing), size M
+  - Captures: 40 / 60 / 80 % → €2,240 / €6,240 / €12,800 per year
 - Solution 2: "Interactive 3-step tutorial with skip option"
-  - Addresses: Opportunity 1
-  - Desirability: 0.8 (users want faster onboarding)
-  - Viability: 0.7 (reduces drop-off)
-  - Feasibility: 0.8 (redesign required)
+  - On: Opportunity 1, combinable with Solution 1
+  - Check: unclear (users want it shorter, but nobody tested three steps), size S
+  - Captures: 10 / 30 / 40 % → €560 / €3,120 / €6,400 per year
 - Solution 3: "Celebration animation + shareable achievement"
-  - Addresses: Opportunity 2
-  - Desirability: 0.8 (users like recognition)
-  - Viability: 0.7 (social sharing = marketing)
-  - Feasibility: 0.9 (simple animation)
+  - On: Opportunity 2
+  - Check: holds up (users like recognition), size XS
 
-**Step 8: Prioritize and Implement**
-- Quick Win: Solution 3 (LOW effort, MEDIUM-HIGH value) → Ship first
-- Next: Solution 1 or 2 (LOW effort, HIGH value) → Ship in following sprint
+**Step 8: Decide, Build, Look Back**
+- Opportunity 2: build Solution 3 first, a quick win
+- Opportunity 1: build Solution 1; it captures most of the value and its evidence is stronger. Solution 2 is not picked and stays for "Later". Measure: sign-up completion, before 35 %, goal 48 %
+- After go-live: Solution 1 works as specified (its task is verified). Three months later completion is at 44 %: the problem is not solved, so Opportunity 1 stays open and Solution 2, left for later, is the next candidate
+- Realized value: (44 % − 35 %) × 20,000 × €4 = €7,200 per year against an estimated €6,240, a ratio of 1.15
 
 ### Example 2: B2B SaaS Onboarding
 
@@ -111,14 +109,14 @@
 - Insight: "No guidance on best practices during setup" (sentiment: -0.9)
 
 **Opportunities:**
-- "Provide onboarding templates and examples" (Value: 0.85, Effort: 3)
-- "Improve invitation email engagement" (Value: 0.7, Effort: 1)
-- "Add contextual help during setup" (Value: 0.75, Effort: 2)
+- "Admins cannot tell how to structure projects" (Value: 0.85, Effort: 3)
+- "Invited team members do not join" (Value: 0.7, Effort: 1)
+- "Setup gives no guidance on good practice" (Value: 0.75, Effort: 2)
 
-**Solutions:**
-- "Pre-built project templates by industry" (DVF: 0.87)
-- "Personalized invitation emails with admin message" (DVF: 0.83)
-- "Interactive setup wizard with tips" (DVF: 0.80)
+**Solutions** (draft tasks, one or more per opportunity, each checked before the decision):
+- "Pre-built project templates by industry" (holds up, size M)
+- "Personalized invitation emails with admin message" (holds up, size XS)
+- "Interactive setup wizard with tips" (unclear, size M)
 
 ### Example 3: Handling Feature Requests with "5 Whys"
 

@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { installOf } from '../hooks/update'
+import { installOf, newerThan } from '../hooks/update'
 
 const PANE = {
   plugin: 'stella',
@@ -26,7 +26,7 @@ const CATALOG = 'https://stella.example.test/claude/marketplace.json'
 const CHANGELOG = 'https://stella.example.test/claude/changelog.json'
 const EXEC = '/Applications/Claude.app/claude'
 
-type Release = { version: string; date: string; changes: string[] }
+type Release = { id?: string; version: string; date: string; changes: string[] }
 const V1: Release = { version: '0.5.0', date: '2026-12-03', changes: ['Comment checkpoints.'] }
 const V2: Release = { version: '0.6.0', date: '2026-12-04', changes: ['Pane opens minimized.', 'Versioned update notice.'] }
 
@@ -180,5 +180,22 @@ test('an install from before the changelog gets the latest version and its newes
 
   expect(host.toasts[0]).toBe("Stella plugin 0.6.0 is available: /stella to see what's new and update.")
   expect(await ui.find({ type: 'Text', text: /Comment checkpoints\. \(0\.5\.0\)/ })).toBeDefined()
+  await ui.unmount()
+})
+
+const FIRST: Release = { id: 'STE-2', version: '0.7.1', date: '2026-12-28', changes: ['First.'] }
+const LATE: Release = { id: 'STE-1', version: '0.7.1', date: '2026-12-27', changes: ['Late.'] }
+
+test('an install from before the entries had ids gets every entry added since', () => {
+  expect(newerThan([FIRST, V2, V1], [V2, V1])).toEqual([FIRST])
+})
+
+test('an entry released late is new although it sits below an installed one', async ($, on) => {
+  const host = fakeInstall(on, { installed: [FIRST, V2], served: [{ ...FIRST, version: '0.7.2' }, LATE, V2] })
+  const ui = await mountChecked($, host)
+
+  expect(host.toasts[0]).toBe("Stella plugin 0.7.2 is available (you have 0.7.1): /stella to see what's new and update.")
+  expect(await ui.find({ type: 'Text', text: /Late\. \(0\.7\.1\)/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /First\./ })).toBeUndefined()
   await ui.unmount()
 })

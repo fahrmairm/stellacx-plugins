@@ -115,6 +115,8 @@ This section outlines the step-by-step process for using customer journey mappin
   - 5: EXTENSIVE (quarters)
 - Be realistic: Include design, development, testing, documentation, deployment
 
+- These scores are enough for an opportunity of size XS or S, or while there is no data. From size M on, also record what solving it is worth per year as value drivers (`value_and_roi.md`).
+
 **Step 5: Prioritize Using Impact vs Effort Matrix**
 - Plot opportunities on 2x2 matrix:
   - X-axis: Effort (low to high)
@@ -131,6 +133,7 @@ This section outlines the step-by-step process for using customer journey mappin
 **Goal**: Propose specific implementations that address opportunities.
 
 **Step 1: Propose Solutions**
+- Propose each one as a draft task or epic on the opportunity, and mark alternatives as rivals ("either this or that")
 - For each high-priority opportunity, brainstorm potential solutions
 - Consider multiple approaches (don't commit to first idea)
 - Example: "Improve help discoverability" could be addressed by:
@@ -147,22 +150,21 @@ This section outlines the step-by-step process for using customer journey mappin
 - **Feasibility** (0.0-1.0): Can we build it? Do we have skills/resources/time?
   - Consider: Technical complexity, team skills, dependencies
 
-**Step 3: Assess Complexity**
-- Similar to effort (1-5 scale), but specific to implementation
+**Step 3: Check Each Solution**
+- Record on the draft whether it holds up, what speaks for and against it, its size (XS–XXL) and the share of the opportunity's value it captures; Stella computes cost and payback from them (`value_and_roi.md`)
 - Consider: Technical challenges, integration points, testing requirements
 
-**Step 4: Link Solutions to Opportunities**
-- Maintain traceability: Solution → Opportunity → Insights → Interactions
-- One solution can address multiple opportunities
-- Document which opportunities each solution resolves
+**Step 4: Keep the Traceability**
+- Solution (task or epic) → Opportunity → Insights → Interactions
+- One solution can address several opportunities: link it to each, with a captured share per opportunity
 
-**Step 5: Make Build/Decline Decisions**
-- Solutions with high DVF scores (>0.7) and acceptable complexity are strong candidates
-- Solutions with low desirability, viability, or feasibility may need redesign or decline
-- **Strategic fit is not decided here.** It is screened *upstream* at the opportunity layer (see below). A solution is only DVF-evaluated once its opportunity is strategically approved; DVF measures execution merit, not strategic priority.
-- The decision is binary (approve / decline) — there is deliberately **no "defer" status**. For how "do it later", deferral, and blocking work without one, see **Decisions, Strategic Fit, and Deferral** below.
+**Step 5: Decide Once per Opportunity**
+- A person chooses among all proposed solutions in one decision: build one or several, not now, or close. The rivals of a chosen one close with it; the others stay drafts for "Later" unless the person says no to them.
+- A solution that is weak on one DVF side needs a redesign or is not chosen, however good its average is.
+- **Strategic fit is not decided here.** It is screened *upstream* at the opportunity layer (see below). Its solutions are proposed and checked once the problem is approved; DVF measures execution merit, not strategic priority.
+- There is deliberately **no "defer" status** for a solution: "not now" is an answer of the decision on the opportunity. For how "do it later", deferral, and blocking work without one, see `decisions_and_deferral.md`.
 
-**Deliverable**: Evaluated solutions with DVF scores, complexity ratings, and clear links to opportunities.
+**Deliverable**: One decision on the opportunity, with the chosen task or epic, the estimate behind it and the measure that will show that the problem is solved.
 
 ### Solution Validation Lifecycle
 
@@ -173,7 +175,7 @@ Solution validation follows progressive levels of confidence, drawing from class
 | Level | Method | Input | Confidence |
 |-------|--------|-------|------------|
 | **1. Evidence-Based** | Signal analysis | Insights, sources, personas | Low-Medium |
-| **2. DVF Assessment** | Expert evaluation | Desirability, Viability, Feasibility scores | Medium |
+| **2. Check of the solution** | Expert evaluation (DVF) | Verdict, size, captured share | Medium |
 | **3. Prototype & Test** | User testing | Prototype feedback, usability results | Medium-High |
 | **4. Pilot / A/B Test** | Controlled experiment | Analytics, conversion, retention metrics | High |
 | **5. Post-Launch** | Production measurement | Real CX metrics vs original pain points | Very High |
@@ -192,11 +194,11 @@ The cheapest form of validation. "Is there enough signal that this problem is re
 
 **Auto-computation potential**: The `validation` field could be auto-computed as a weighted composite of these signals rather than manually entered.
 
-#### DVF Assessment (Level 2)
+#### Check of the solution (Level 2)
 
-Expert judgment on desirability, viability, and feasibility. Already captured via `rating_desirability_score`, `rating_viability_score`, `rating_feasibility_score`.
+Expert judgment on desirability, viability, and feasibility, recorded as the check on the draft task: verdict, what speaks for and against, size and captured share.
 
-**Relationship to validation**: DVF scores inform the go/no-go decision but don't replace evidence-based validation. High DVF with low evidence = risky. High evidence with low DVF = correctly deprioritized.
+**Relationship to validation**: The check informs the decision but doesn't replace evidence-based validation. High DVF with low evidence = risky. High evidence with low DVF = correctly deprioritized.
 
 #### Prototype & Test (Level 3)
 
@@ -212,41 +214,29 @@ Closed-loop validation: deploy to a subset, compare against control, measure act
 
 Full deployment with ongoing measurement. Success indicator: the original insights/pain points that motivated the solution should fade in frequency and severity in new feedback.
 
-#### Current Data Model for Validation/Implementation
+#### The gates between the levels
 
-Stella tracks two progress floats on solutions:
-- `validation` (0.0-1.0): How validated is the solution direction?
-- `implementation` (0.0-1.0): How complete is the implementation?
+- **The decision on the problem** (the opportunity's validate task): is it worth solving?
+- **The decision on its solutions** (on the opportunity): which draft becomes the work? This is the human judgment call that says "enough validation, let's build", and no percentage replaces it.
 
-The `progress_fraction` property switches between them based on status:
-- **open, evaluating** -> shows `validation`
-- **approved, implementing, implemented** -> shows `implementation`
-
-**Status transitions serve as the phase gates**: Moving from "evaluating" to "approved" is the human judgment call that says "enough validation, let's build." The status change IS the threshold, not a percentage marker.
+The progress of a chosen solution is that of its task or epic. Older `Solution` records carry two progress values instead: `validation` while `open` or `evaluating`, `implementation` from `approved` on.
 
 **Mandatory dependency gates**: Insights and opportunities can be marked `mandatory` when a dependency is a hard prerequisite rather than contextual evidence. A mandatory insight blocks linked opportunity/solution approval until the insight reaches the `validated` status. A mandatory opportunity blocks linked solution approval until the opportunity reaches `approved` or `implemented`. Blocking is derived from the current dependency graph and is not stored as a separate status. The MVP uses a global item-level `mandatory` flag; per-link mandatory scoping is deferred.
 
-#### Post-Implementation ROI / Outcome Tracking (Future Extension)
+#### After the build: closing the loop
 
-After a solution reaches `implemented` status and is fully rolled out, the methodology loop isn't closed until we answer: **"Did this actually reduce the pain point?"**
+Two checks and one figure, each in one place (`value_and_roi.md`):
 
-**The Feedback Loop Closure:**
-```
-Insights (pain) --> Opportunity --> Solution --> Implementation --> Rollout
-    ^                                                                |
-    |_____________ New feedback: Did the pain decrease? ____________|
-```
+- **"Does what we built work?"** On each chosen task or epic: acceptance criteria and the check after deploy.
+- **"Is the problem solved?"** On the opportunity, once everything chosen is live, answered by a person against the measure set with the decision. No keeps the opportunity open for another solution.
+- **What was it worth?** The realized value a person records, compared with the estimate kept with the decision.
 
-**What to measure (linked back to the original evidence chain):**
-- **Insight fade**: Do new signals still mention the same pain points? If the original insights had `experience_impact: -1.5` and new feedback no longer mentions the issue, the solution worked.
-- **Sentiment shift**: Re-measure sentiment on the affected journey interactions. Did the dip flatten or improve?
-- **Touchpoint metrics**: If the solution changed a touchpoint, compare before/after volume metrics (views, engagement, conversion).
-- **Persona satisfaction**: Are the affected personas (`total_transitive_personas`) reporting better experiences?
+What to look at for the second question, back along the evidence chain:
+- **Insight fade**: do new signals still mention the same pain points?
+- **Sentiment shift**: did the dip on the affected journey interactions flatten or improve?
+- **Touchpoint metrics**: before and after the change, for example engagement or conversion.
+- **Persona satisfaction**: do the affected personas report better experiences?
 
-**Partly covered by experiments** (see "Hypotheses, Experiments and Metrics" below): a solution's outcome is measured by an experiment linked to it, with a pre-registered metric, baseline, target, kill threshold and guardrails. Still open for a fuller model:
-- A new `outcome` or `roi` field on Solution (or a related model)
-- Ability to link "before" insights/metrics to "after" measurements
-- Time-windowed comparison (e.g., 30 days pre vs 30 days post rollout)
-- Automatic detection: if new insights are created that reference the same opportunity, the pain hasn't been fully resolved
+When the cause has to be proven and not only observed, run an experiment (`experiments.md`).
 
-**Why this matters**: Without outcome tracking, teams keep building without knowing if their work actually helped. This is the difference between a feature factory and an evidence-driven product organization.
+**Why this matters**: Without these answers, teams keep building without knowing if their work actually helped. This is the difference between a feature factory and an evidence-driven product organization.

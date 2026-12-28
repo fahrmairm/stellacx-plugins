@@ -206,10 +206,10 @@ This three-stage progressive refinement is the core of stella's methodology for 
 **Definition**: A claim about the customer or the product, discovered through journey analysis, feedback, research or measurement. A claim may already be backed by evidence or not yet. Every insight has an epistemic status, carried by its type:
 - **Observation** (types `pain`, `gain`): something that happened. It needs *verification*: is it true? Example: "623 of 29,981 requests returned 5xx in W47."
 - **Hypothesis** (type `theory`, the default type): a belief that could be wrong. It needs *validation*: evidence or an experiment that supports or refutes it. Example: "Most 5xx errors come from deploy restarts."
-- **Idea** (type `idea`): a suggested change, i.e. a proto-solution. Use 5 Whys to find the need behind it, then move it to a Solution.
+- **Idea** (type `idea`): a suggested change, i.e. a proto-solution. Use 5 Whys to find the need behind it, then propose the change as a solution of that problem.
 - **Question** (type `question`): an open unknown to research.
 
-An **assumption** is a hypothesis that a solution depends on (Torres). Record it as a `theory` insight linked to the solution, and set `mandatory` when the solution must not be approved before the assumption is validated.
+An **assumption** is a hypothesis that a solution depends on (Torres). Record it as a `theory` insight linked to the opportunity and name it in the solution's check. `mandatory` on it blocks setting the linked opportunity (or older `Solution` record) to approved by hand until the assumption is validated. The decision on the validate task and the choice among solutions do not check it.
 
 **Characteristics:**
 - **Customer perspective**: Free from business value judgments or technical considerations
@@ -264,30 +264,26 @@ Each type sets `needs_verification` (is the claim factually true?) and/or `needs
 value = (value_customer_score + value_business_score) / 2
 ```
 
+From size M on, an opportunity also has a **potential**: what solving it is worth per year, as the sum of its value drivers (`value_and_roi.md`).
+
 **Cross-Journey Application**: Opportunities can address issues across multiple journey maps (e.g., "Improve mobile performance" applies to many journeys).
 
 #### Solutions: Technical Perspective
 
-**Definition**: Specific project ideas or implementations that address one or more opportunities, evaluated using the DVF (Desirability-Viability-Feasibility) framework.
+**Definition**: A specific change that solves one or more opportunities.
 
-**Purpose**: Add technical implementation considerations to business opportunities, enabling informed build/defer decisions.
+**In Stella** a solution is proposed as a **draft task or epic** on its opportunity. Nobody can start it until a person chooses it; then the same task is the work.
 
-**DVF Framework:**
-- **Desirability** (0.0-1.0): Do customers want this? Does it solve their problem?
-- **Viability** (0.0-1.0): Is it economically sustainable? Does it align with business model?
-- **Feasibility** (0.0-1.0): Can we build it? Do we have skills/resources/time?
+**Terms:**
+- **Check**: whether the solution holds up, what speaks for and against it, its size and its captured share. Desirability, viability and feasibility (`dvf_framework.md`) are the questions behind it.
+- **Rivals**: solutions that are "either this or that". All others can be combined.
+- **Decision**: one per opportunity, over all its solutions: build, not now or close.
+- **Captured share**: the part of the opportunity's yearly value this solution gets.
+- **Payback**: the months until its value has covered its one-time cost.
+- **Realized value**: what a decision was really worth, recorded by a person after go-live.
+- **Verified / solved**: a task or epic is verified ("Does what we built work?"), an opportunity is solved ("Is the problem solved?").
 
-**Key Fields:**
-- `rating_desirability_score`, `rating_viability_score`, `rating_feasibility_score`
-- `complexity`: Implementation complexity (1-5 scale, similar to effort)
-- `validation`: Evidence strength
-- `implementation`: Progress metric (0.0-1.0)
-- Links to: `opportunities` (problems addressed)
-
-**Calculated Rating:**
-```python
-rating = (desirability + viability + feasibility) / 3
-```
+**Older `Solution` records** hold DVF scores (`rating = (desirability + viability + feasibility) / 3`), `complexity`, `validation` and `implementation` themselves. Read one as a proposed solution of its opportunity.
 
 **Traceability Chain:**
 ```

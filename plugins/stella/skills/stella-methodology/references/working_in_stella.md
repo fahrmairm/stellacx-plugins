@@ -14,7 +14,7 @@ Organization (Tenant Boundary)
           ├── Interactions (with stages, personas, touchpoints)
           ├── Insights (linked to interactions, personas)
           ├── Opportunities (derived from insights)
-          └── Solutions (addressing opportunities)
+          └── Solutions (draft tasks or epics on opportunities)
 ```
 
 **Organization**: Top-level tenant (e.g., your company)
@@ -174,16 +174,17 @@ Project: Your specific journey mapping initiative
 - Group related insights into opportunities
 - Score customer value and business value
 - Estimate implementation effort
-- Prioritize using impact/effort matrix
+- Prioritize using impact/effort matrix; from size M on, record what solving it is worth (`value_and_roi.md`)
 
 **Step 6: Propose Solutions**
 - For high-priority opportunities, brainstorm solutions
-- Evaluate using DVF framework
-- Assess complexity
-- Link solutions to opportunities they address
+- Propose each as a draft task on the opportunity, and mark alternatives as rivals
+- Check each: does it hold up (DVF), how big is it, which share of the value does it capture
+- Decide once on the opportunity which one to build
 
 **Step 7: Track Implementation**
-- Update solution `implementation` field as work progresses
+- Follow the chosen task or epic to go-live
+- Answer "Is the problem solved?" on the opportunity and record what it was worth
 - Gather new feedback as solutions are deployed
 - Create new insights from post-launch feedback
 - Iterate: journey mapping is continuous, not one-time
@@ -214,8 +215,8 @@ Stella integrates AI agents to accelerate journey mapping and insight extraction
 
 **Solution Ideation:**
 - Given an opportunity, propose multiple solution options
-- Evaluate DVF scores based on context
-- Human selects and refines
+- Check each one (evidence, size, captured share)
+- A person decides which one is built
 
 **Benefits:**
 - **Speed**: Process large volumes of feedback quickly

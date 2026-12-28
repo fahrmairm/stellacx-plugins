@@ -8,7 +8,7 @@ The DVF framework evaluates proposed solutions across three critical dimensions 
 
 **Origin**: DVF framework comes from IDEO's human-centered design methodology, balancing innovation with pragmatism.
 
-**Purpose in Stella**: Solutions are scored on each dimension (0.0-1.0 scale), enabling objective comparison and informed build/defer decisions.
+**Purpose in Stella**: DVF is a thinking aid for comparing the proposed solutions of one opportunity and finding the weak side of each (0.0-1.0 scale). It is no calculation of value: what a solution captures, costs and pays back is estimated with the method in `value_and_roi.md`.
 
 **Three Dimensions:**
 1. **Desirability**: Do customers want this?
@@ -149,7 +149,7 @@ The DVF framework evaluates proposed solutions across three critical dimensions 
 - Low ongoing costs
 - Core to business model or strategy
 - Unlocks new market segments
-- Clear ROI
+- Pays back even in the low case
 
 **Examples:**
 - "Subscription tier upgrade features" (direct revenue)
@@ -161,7 +161,7 @@ The DVF framework evaluates proposed solutions across three critical dimensions 
 - Moderate ongoing costs
 - Strong strategic fit
 - Competitive parity or advantage
-- Positive ROI expected
+- Pays back in the expected case
 
 **Examples:**
 - "Improved onboarding" (reduces churn = revenue retention)
@@ -173,7 +173,7 @@ The DVF framework evaluates proposed solutions across three critical dimensions 
 - Moderate costs with uncertain returns
 - Aligned with strategy but not critical
 - Competitive nice-to-have
-- Break-even ROI
+- Payback unknown, or only in the high case
 
 **Examples:**
 - "Additional integrations" (useful but not essential)
@@ -185,7 +185,7 @@ The DVF framework evaluates proposed solutions across three critical dimensions 
 - High costs relative to value
 - Misaligned with business model
 - Competitive feature but not important
-- Negative or unclear ROI
+- Unlikely to pay back
 
 **Examples:**
 - "Free tier expansion" (reduces conversion)
@@ -197,7 +197,7 @@ The DVF framework evaluates proposed solutions across three critical dimensions 
 - Prohibitive costs
 - Contradicts business model
 - Strategic distraction
-- Clear negative ROI
+- Does not pay back in any case
 
 **Examples:**
 - "Cannibalizing paid features in free tier"
@@ -224,10 +224,9 @@ The DVF framework evaluates proposed solutions across three critical dimensions 
 - Does it enable future opportunities?
 - Does it strengthen competitive advantage?
 
-**Step 4: Calculate ROI**
-- Expected value / Total cost
-- Consider timeframe (short-term vs long-term)
-- Adjust for risk and uncertainty
+**Step 4: Take over the return, don't recalculate it**
+- Opportunity of size M or larger: read value per year, payback and first-year ROI from the solution's estimate (`value_and_roi.md`)
+- XS and S, or no data: judge from steps 1–3 and say that no return was estimated
 
 **Step 5: Score**
 - Weight revenue impact + strategic fit
@@ -380,7 +379,7 @@ The DVF framework evaluates proposed solutions across three critical dimensions 
 rating = (desirability + viability + feasibility) / 3
 ```
 
-**Interpretation:**
+**Interpretation** (it rates the idea; the decision is a person's and is made on the opportunity):
 - **0.8-1.0**: Excellent solution candidate (build now)
 - **0.6-0.7**: Good solution candidate (prioritize)
 - **0.4-0.5**: Questionable solution (investigate further)
@@ -502,54 +501,17 @@ When DVF doesn't fit your context, consider these alternatives:
 
 ## Using DVF in Stella
 
-### Recording Scores
+A solution is proposed as a draft task or epic on its opportunity, and its check holds the result of the DVF thinking:
 
-**In Solution Model:**
-```python
-solution = Solution.objects.create(
-    project=project,
-    title='Export journey boards to PDF',
-    description='...',
-    rating_desirability_score=0.8,  # Customers requested
-    rating_viability_score=0.7,     # Competitive feature
-    rating_feasibility_score=0.9,   # Simple implementation
-    complexity=2,                    # LOW
-)
-```
+| Dimension | Where it goes in the check (`decision_check`) |
+|---|---|
+| Desirability | `verdict`, and the evidence in `speaks_for` / `speaks_against` |
+| Viability | the captured share (`shares`) with its reason; Stella computes value, cost and payback |
+| Feasibility | `size`, and technical risks in `speaks_against` |
 
-**Calculated Rating:**
-```python
-solution.rating  # Returns 0.80 (average of three scores)
-```
-
-### Filtering High-Rating Solutions
-
-```python
-# Get solutions with strong DVF scores
-strong_solutions = Solution.objects.filter(
-    rating_desirability_score__gte=0.7,
-    rating_viability_score__gte=0.7,
-    rating_feasibility_score__gte=0.7
-)
-
-# Or use calculated property (requires fetching all)
-all_solutions = Solution.objects.filter(project=project)
-strong_solutions = [s for s in all_solutions if s.rating >= 0.7]
-```
-
-### Updating Scores Over Time
-
-**As New Information Emerges:**
-- Customer feedback changes desirability
-- Business strategy changes viability
-- Team skills improve feasibility
-- Technology matures (feasibility increases)
-
-**Process:**
-- Review DVF scores quarterly
-- Update based on new evidence
-- Document reasons for changes
-- Re-prioritize based on updated scores
+- A draft has no fields for the three scores. Name the weakest dimension in the check's `summary`: one weak side matters more than the average.
+- Older `Solution` records store the scores (`rating_desirability_score`, `rating_viability_score`, `rating_feasibility_score`) and show their average as the rating. Read them as the judgement at that time.
+- New evidence before the decision changes the check. After the decision, leave it as it was: the outcome is recorded as the result and the realized value, not by re-scoring.
 
 ## Summary
 
@@ -559,7 +521,7 @@ strong_solutions = [s for s in all_solutions if s.rating >= 0.7]
 2. **0.0-1.0 Scoring**: Each dimension scored independently on consistent scale
 3. **Evidence-Based**: Scores should reflect evidence, not assumptions
 4. **Beware Imbalance**: A weak score in any dimension is a red flag
-5. **Iterate**: Update scores as new information emerges
+5. **Iterate before the decision**: new evidence changes the check; afterwards the result is recorded, not a new score
 6. **Alternatives Exist**: DVF isn't always the right framework (see RICE, MoSCoW, Kano)
 
-For applying DVF to stella solution evaluation, see the main stella-methodology skill. For prioritization after DVF scoring, see `prioritization_matrices.md`.
+For applying DVF to stella solution evaluation, see the main stella-methodology skill. For ranking opportunities, see `prioritization_matrices.md`; for value, cost and payback, `value_and_roi.md`.

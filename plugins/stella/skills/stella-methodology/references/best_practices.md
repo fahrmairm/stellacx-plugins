@@ -141,6 +141,7 @@ Validation: 0.9 (HIGH - multiple independent sources confirm)
 4. **Time Sinks** (High Effort, Low Value): Avoid entirely
 
 **Decision Rules:**
+- **Size M or larger**: compare what solving it is worth per year and what its solutions pay back (`references/value_and_roi.md`), not the scores
 - **Quick Wins**: Ship ASAP (days to weeks)
 - **Strategic Bets**: Include in roadmap, allocate significant time (months)
 - **Fill-Ins**: Backlog, revisit if value changes

@@ -61,12 +61,21 @@ Lo|    [Time             [Fill-
    - **Examples**: Over-engineered solutions, niche features, gold-plating
    - **Strategy**: Reject, redesign to reduce effort, or split into smaller pieces
 
-### Stella's Impact Calculation
+### Scores or a Range?
 
-**In stella, Impact = Value:**
+| Opportunity | Rank it by |
+|---|---|
+| size XS or S, or no data yet | the 0–1 value scores and the effort below |
+| size M or larger | what solving it is worth per year and what its solutions pay back (`value_and_roi.md`); the scores only pre-sort the list |
+
+A score is a judgement on a scale, not money. Don't convert one into the other.
+
+### The Value Score
+
+**In stella, the score on the Y-axis is:**
 
 ```python
-impact = (value_customer_score + value_business_score) / 2
+value_score = (value_customer_score + value_business_score) / 2
 ```
 
 **Where:**
@@ -95,7 +104,7 @@ for opp in opportunities:
 
 **Impact/Value Scoring (0.0-1.0):**
 
-| Score | Category | Customer Impact | Business Impact |
+| Score | Category | Customer Impact | Business Impact (a judgement; from size M on, estimate it in money) |
 |-------|----------|-----------------|-----------------|
 | 0.9-1.0 | Transformative | Solves major pain, 10x improvement | Large revenue impact, strategic advantage |
 | 0.7-0.8 | High | Significant improvement, clear value | Meaningful revenue, competitive parity |
@@ -116,7 +125,7 @@ for opp in opportunities:
 **Calibration Tips:**
 - Compare opportunities relative to each other
 - Use past projects as reference points
-- Update scores as new information emerges
+- Update scores as new evidence about the problem emerges, before the decision
 - Involve team in scoring (avoid individual bias)
 
 ### Decision Rules
@@ -146,7 +155,7 @@ for opp in opportunities:
 5. **Everything Else**:
    - Effort ≥ 3, Value < 0.7
    - **Action**: Reject, redesign to reduce effort, or wait for value to increase
-   - **Rationale**: Poor return on investment
+   - **Rationale**: Low value for the effort
 
 ### Capacity Allocation (Solo Founder / Small Team)
 
@@ -527,15 +536,16 @@ time_sinks = opportunities.filter(
 ```
 
 **Step 5: Prioritize**
+0. For opportunities of size M or larger, compare the potential and the payback of their solutions instead of the score
 1. Ship all quick wins first
 2. Schedule strategic bets
 3. Defer fill-ins
 4. Reject or re-scope time sinks
 
-**Step 6: Update as You Learn**
-- After shipping, measure impact
-- Update `value_customer_score` and `value_business_score` based on results
-- Adjust future priorities based on learnings
+**Step 6: Learn from the Result**
+- After shipping, answer "Is the problem solved?" on the opportunity and record the realized value (`value_and_roi.md`)
+- Leave the scores as they were: they are what you believed when you decided, and overwriting them with the outcome hides how good the estimate was
+- Use what you learned, and the track record of earlier estimates, for the next opportunity
 
 ### Visualization Example
 
@@ -598,7 +608,7 @@ Before finalizing priorities, ask:
 3. **Strategic Bets Second**: Dedicate 30-40% capacity to high-impact, high-effort work
 4. **Avoid Time Sinks**: Reject or re-scope high-effort, low-value opportunities
 5. **Evidence-Based**: Score opportunities based on data, not opinions
-6. **Iterate**: Update priorities as you learn from shipping
+6. **Iterate**: Use results for the next priorities, and keep the old scores
 7. **Balance**: Short-term wins + long-term strategic investments
 8. **Context Matters**: Adjust frameworks to fit your stage, market, and constraints
 
@@ -609,4 +619,4 @@ Before finalizing priorities, ask:
 - **Eisenhower**: For time-sensitive, urgent/important decisions
 - **Weighted Scoring**: For multi-criteria, custom prioritization
 
-For methodology guidance on creating and evaluating opportunities, see the main stella-methodology skill. For DVF framework details, see `dvf_framework.md`.
+For methodology guidance on creating and evaluating opportunities, see the main stella-methodology skill. For DVF framework details, see `dvf_framework.md`; for value in money and payback, `value_and_roi.md`.

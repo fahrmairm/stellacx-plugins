@@ -30,10 +30,9 @@ Opportunity: "Simplify onboarding to increase completion rate"
   - Customer Value: 0.9 (high impact on first impression)
   - Business Value: 0.8 (affects conversion)
   - Effort: 2 (LOW)
-Solution: "Progressive onboarding with skip option"
-  - Desirability: 0.9 (user testing shows strong preference)
-  - Viability: 0.9 (clear conversion impact)
-  - Feasibility: 0.8 (straightforward implementation)
+Solution (draft task): "Progressive onboarding with skip option"
+  - Check: holds up (user testing shows strong preference), size S
+  - Captures about 60 % of the opportunity's value (range 40-80 %)
 Prototype Feature: Redesigned 3-step onboarding with contextual hints
 ```
 

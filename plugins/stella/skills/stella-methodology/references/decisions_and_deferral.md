@@ -2,6 +2,14 @@
 
 ### Decisions, Strategic Fit, and Deferral
 
+**How it works today.** The rationale below was written when every solution was a `Solution` record with its own approval. Its conclusions still hold; three things are now done in one place, on the opportunity:
+
+- **One decision per opportunity** chooses among its proposed solutions, which are draft tasks or epics: `build`, `not_now` or `close` (`idea_flow.md`, "Proposing, checking and choosing solutions"). "Not now" parks the opportunity and leaves the solutions open.
+- **A solution waits with its opportunity.** A draft cannot be started, so nothing separate has to mark it as blocked. One that is not picked when others are chosen is "Later": this is read from the opportunity's decision and is no status of the solution. It closes as "Won't do" only when a person says no to it.
+- **The order of what waits** follows value and effort, from size M on the value per year and the payback (`value_and_roi.md`), and people can rank the roadmap by hand.
+
+Where the text says "approved solution", read "chosen task" for new solutions; for older `Solution` records it applies as written.
+
 **Design rationale (decided 2026-06-13).** A recurring question: solutions can only be approved or declined — how do we "defer" one we don't want to reject but also don't want to build right now? The conclusion: **do not add a "defer" status.** A defer bucket conflates two independent axes and rots into a graveyard of undecided items. Resolve it by separating the axes instead. This section records that conclusion so the discussion does not need to be repeated.
 
 **The two axes.** Every parked item answers two different questions, and a single status field must not carry both:
@@ -29,7 +37,7 @@ A flat "later" bucket that mixes these loses signal: "not now" is a stable, rank
 
 **Blocking: solutions inherit strategic fit from their opportunities (derived, not stored).** A solution is *blocked / dormant* when it has **no strategically-live opportunity backing it** — i.e. **all** of its linked opportunities are `rejected`. This is an **OR over opportunities**, because one solution can address several; a cross-cutting solution survives a strategy shift that kills only one of its opportunities, and revives automatically when a killed opportunity flips back — **with DVF never recomputed.** "Blocked" is **derived from the existing solution → opportunity link**, not a new status enum and not a manual flag. If the opportunity link is (or is made) mandatory, no new relation is needed at all — to be confirmed in code. It is a computed view over the dependency graph, nothing more.
 
-**"Not now" ordering is derived too — no horizon / priority field.** An `approved` solution that has not moved to `implementing` *is* the "later" pile; its position is a **derived rank** (by DVF / value), not a stored horizon field. The capacity cut-off is exactly the `approved → implementing` transition. Anti-rot comes from the pile being a live, ranked queue that gets pulled as capacity frees — not from any new field.
+**"Not now" ordering is derived too — no horizon / priority field.** An `approved` solution that has not moved to `implementing` *is* the "later" pile; its position was meant as a **derived rank** (by DVF / value), not a stored horizon field. The capacity cut-off is exactly the `approved → implementing` transition. Anti-rot comes from the pile being a live, ranked queue that gets pulled as capacity frees — not from any new field.
 
 **Re-surfacing on goal change — bidirectional, notify don't mutate.** When goals / strategy change, re-screen **opportunities** (DVF is untouched):
 - **Revive:** a `rejected` opportunity that now fits → surface it and its now-unblocked solutions. This is the payoff: a strategy pivot self-dredges exactly the ideas it unlocks, with no manual re-review.

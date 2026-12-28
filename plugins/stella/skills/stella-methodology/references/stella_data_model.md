@@ -23,9 +23,9 @@ Organization (tenant boundary)
   │       │   ├── has → Evidence (supporting references)
   │       │   └── linked to → Source (M2M)
   │       ├── has → Opportunity (business prioritization)
-  │       │   └── derived from → Insight (M2M)
-  │       ├── has → Solution (technical implementation)
-  │       │   └── addresses → Opportunity (M2M)
+  │       │   ├── derived from → Insight (M2M)
+  │       │   ├── has → ValueDriver (what solving it is worth per year)
+  │       │   └── has → proposed solutions (draft tasks or epics; older: Solution records)
   │       └── has → Source (content/data origins)
   └── has → Touchpoint (organization-scoped catalog)
 ```
@@ -226,7 +226,7 @@ Organization (tenant boundary)
 ### Opportunity
 
 
-**Purpose**: Business-focused problem areas that group insights and add prioritization via value/effort scoring.
+**Purpose**: Business-focused problem areas that group insights, are prioritized by value/effort scores and, from size M on, by what solving them is worth.
 
 **Key Fields:**
 
@@ -243,6 +243,8 @@ Organization (tenant boundary)
 | `validation` | FloatField | Confidence level | 0.0 to 1.0 |
 | `insights` | M2M | Underlying customer observations | → Insight |
 | `related_opportunities` | M2M(self) | Connected opportunities | Self-referential |
+| `value_drivers` | reverse FK | What solving it is worth per year, one driver per reason | → ValueDriver (`value_and_roi.md`) |
+| `decision` | JSONField | The decisions over its solutions with their estimates, the measure, the answers to "Is the problem solved?" and the realized values | Written by Stella |
 
 **Effort Scale:**
 - 1: MINIMAL (hours)
@@ -275,10 +277,14 @@ def value(self):
 
 **Change Tracking**: `OpportunityChange` model tracks modifications
 
-### Solution
+### Proposed solution (a draft task)
+
+A solution is proposed as a **task or epic with `is_draft` set**, linked to its opportunity. Its check, rivals and outcome are in the task's `decision`, its size in `estimate`, its captured share per opportunity in `SolutionCapture` and its yearly running cost in `SolutionRunningCost`. Choosing it clears the marker, and the same task is the work.
+
+### Solution (older record)
 
 
-**Purpose**: Technical implementation proposals evaluated via DVF (Desirability-Viability-Feasibility) framework.
+**Purpose**: How solutions were stored before draft tasks: a record of its own, rated with DVF and implemented by separate tasks. Existing ones stay readable and are decided together with the drafts on their opportunity. New solutions are proposed as draft tasks.
 
 **Key Fields:**
 
@@ -358,7 +364,7 @@ def rating(self):
 2. **Journey Mapping**: Interaction (with stages, personas, touchpoints) as core entity
 3. **Progressive Refinement**: Insight → Opportunity → Solution workflow with traceability
 4. **Evidence-Based**: Insights linked to sources, validation scores track confidence
-5. **Prioritization**: Value/effort scoring enables impact vs effort matrix decisions
+5. **Prioritization**: Value/effort scores for small opportunities, value drivers and payback from size M on
 6. **Permissions**: POSIX-style object-level access control for collaboration
 7. **Change Tracking**: All core models have corresponding Change models for versioning
 

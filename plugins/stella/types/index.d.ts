@@ -55,8 +55,11 @@ export type LoadState = {
 
 export type CaptureDraft = { title: string; summary: string; priority: string; isMine: boolean }
 
-/** One version of the plugin as `CHANGELOG.json` names it, newest first in that file. */
-export type PluginRelease = { version: string; date: string; changes: string[] }
+/**
+ * One version of the plugin as `CHANGELOG.json` names it, newest first in that file. `id` names the
+ * change for good (its version number can still shift); versions up to 0.6 have none.
+ */
+export type PluginRelease = { id?: string; version: string; date: string; changes: string[] }
 
 /** This install against the live marketplace (hooks/update.ts); nulls where nothing was checked. */
 export type PluginUpdate = {

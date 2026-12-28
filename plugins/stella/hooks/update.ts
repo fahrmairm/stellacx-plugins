@@ -79,6 +79,7 @@ export function releasesOf(text: string): PluginRelease[] {
   return versions
     .filter(item => typeof item.version === 'string')
     .map(item => ({
+      ...(typeof item.id === 'string' ? { id: item.id } : {}),
       version: String(item.version),
       date: typeof item.date === 'string' ? item.date : '',
       changes: Array.isArray(item.changes) ? item.changes.filter((line): line is string => typeof line === 'string') : [],
@@ -104,10 +105,16 @@ async function servedReleases($: EngineInterface, catalog: string): Promise<Plug
   }
 }
 
-/** The served releases newer than the installed version (a few of the newest when it is unknown). */
-export function newerThan(served: PluginRelease[], installed: string | null): PluginRelease[] {
-  const index = installed === null ? -1 : served.findIndex(item => item.version === installed)
-  return index >= 0 ? served.slice(0, index) : served.slice(0, MAX_UNKNOWN_CHANGES)
+/**
+ * The served releases the install does not have (a few of the newest when it lists none itself).
+ * Compared one by one, not by position: a change that was released late sits below newer ones.
+ */
+export function newerThan(served: PluginRelease[], installed: PluginRelease[]): PluginRelease[] {
+  if (installed.length === 0) {
+    return served.slice(0, MAX_UNKNOWN_CHANGES)
+  }
+  const known = new Set(installed.map(item => item.id ?? item.version))
+  return served.filter(item => !known.has(item.id ?? item.version))
 }
 
 /** "Stella plugin 0.6.0 is available (you have 0.5.0)", in as much as is known. */
@@ -148,7 +155,7 @@ export async function checkForUpdate($: EngineInterface): Promise<void> {
     const listed = plugins.find(item => item.name === $.plugin.name)
     const source = listed && isObject(listed.source) ? listed.source : null
     const latest = source && typeof source.sha256 === 'string' ? source.sha256.slice(0, 12) : null
-    const installedVersion = (await installedReleases($, root))[0]?.version ?? null
+    const mine = await installedReleases($, root)
     const served = latest !== null && latest !== install.version ? await servedReleases($, url) : []
     const state: PluginUpdate = {
       configDir: install.configDir,
@@ -156,9 +163,9 @@ export async function checkForUpdate($: EngineInterface): Promise<void> {
       marketplaceUrl: url,
       installed: install.version,
       latest,
-      installedVersion,
+      installedVersion: mine[0]?.version ?? null,
       latestVersion: served[0]?.version ?? null,
-      changes: newerThan(served, installedVersion),
+      changes: newerThan(served, mine),
       isAutoUpdating: entry?.autoUpdate === true,
       isAutoUpdateDeclined: (await $.store.get('autoUpdateDeclined')) === true,
       isUpdated: false,

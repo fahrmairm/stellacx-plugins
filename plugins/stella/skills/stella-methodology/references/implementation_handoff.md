@@ -12,7 +12,7 @@ Signal → Insight → Opportunity → │  Solution Design → Implementation
                   Direction      │
 ```
 
-**Handoff Point**: When a Solution reaches `approved` status with a clear direction, it's ready for implementation handoff.
+**Handoff Point**: When a person chooses a proposed solution on its opportunity, its draft task or epic becomes the work, and it can be handed off once its direction is clear. (An older `Solution` record is handed off when it is `approved`, through a task linked to it.)
 
 ## Handoff Levels Comparison
 
@@ -44,25 +44,22 @@ A Solution is ready for handoff when it has:
 | **Scope Boundaries** | What's explicitly in/out | "Out of scope: AI-powered suggestions" |
 | **Acceptance Criteria** | How to verify success | "Helper text visible, distinguishes outcomes from tasks" |
 
-### Solution Status Flow for Handoff
+### From Draft to Done
 
 ```
-open          → Human exploring solution options
-evaluating    → Human assessing DVF scores
-approved      → READY FOR HANDOFF
-implementing  → Agent working on implementation
-implemented   → Complete, ready for verification
-declined      → Not proceeding
+draft         → proposed on the opportunity; checked, not startable
+chosen        → READY FOR HANDOFF once the elements above are there and a person gave the OK to start
+in progress   → agent working on design, build and test
+online        → live; the acceptance criteria are verified
+result        → "Is the problem solved?" is answered on the opportunity
 ```
-
-**Key Status**: `approved` = "We've decided this is the right approach, ready for implementation"
 
 ## What the Agent Should Do
 
-When receiving an approved Solution:
+When receiving the chosen task:
 
 ### 1. Understand Context
-- Read the linked Opportunity to understand the "why"
+- Read the linked Opportunity to understand the "why", and the check and decision to see what the choice rests on
 - Read the linked Insight(s) to understand customer pain points
 - Review existing code patterns in the target area
 
@@ -80,23 +77,23 @@ When receiving an approved Solution:
 - A reviewing agent posts a formal GitHub review with `agent_review_pr` (as `stellacx-bot[bot]`): `REQUEST_CHANGES` with inline comments for what must change, `APPROVE` when it is ready, `COMMENT` otherwise
 - The review is recorded on the task (`results.github.reviews`)
 
-### 5. Update Solution Record
-- Set `implementation` progress (0.0 to 1.0)
-- Add implementation notes to description or custom_fields
-- Move status to `implemented` when complete
+### 5. Keep the Task Current
+- Link the pull request, so that Stella follows it through review, merge and deploy
+- Write deviations from the direction as a comment on the task
+- Never answer "Is the problem solved?" or record a realized value: both are a person's
 
 ## What the Human Should Do
 
 ### Before Handoff
 - Ensure solution direction is clear and defensible
-- Set appropriate DVF scores (Desirability, Viability, Feasibility)
+- Weigh the check: desirability, viability, feasibility, size and captured share
 - Define scope boundaries (what's in, what's out)
 - Write acceptance criteria
 
 ### After Handoff
 - Review agent's design decisions
 - Verify implementation meets acceptance criteria
-- Update status and close out solution
+- Once everything chosen is live, answer "Is the problem solved?" on the opportunity
 
 ## Example: Complete Handoff
 
@@ -109,7 +106,7 @@ When receiving an approved Solution:
 > - Business Value: 0.5
 > - Effort: LOW
 
-### The Solution (Ready for Handoff)
+### The Solution (a Draft Task on the Opportunity, Chosen)
 
 **Title**: Add contextual helper text to Key Result input
 
@@ -126,10 +123,9 @@ When receiving an approved Solution:
 - [ ] Text clearly distinguishes outcomes from tasks
 - [ ] Consistent with existing UI patterns
 
-**Status**: `approved`
-**DVF**: Desirability 0.8, Viability 0.9, Feasibility 0.9
-**Validation**: 1.0 (direction confirmed)
-**Implementation**: 0.0 (not started)
+**Size**: S
+**Check**: holds up. For: matches how users described the confusion. Against: a hint can be overlooked. Captures about half of the value (0.3 / 0.5 / 0.7)
+**Decision**: build; the problem counts as solved when fewer than 1 in 10 new key results is a task
 
 ### Agent's Design Decisions (During Implementation)
 
@@ -141,9 +137,8 @@ After reviewing the codebase, the agent might decide:
 
 ### After Implementation
 
-- Implementation: 1.0
-- Status: `implemented`
-- Notes: "Added placeholder text to key result title input, following existing form patterns"
+- The task closes as done once it is online and its criteria are verified
+- Later, a person checks the share of new key results that are tasks and answers "Is the problem solved?" on the opportunity
 
 ## Tasks vs Key Results vs Solution Implementation
 
@@ -152,47 +147,35 @@ Stella has three related concepts that can cause confusion:
 | Concept | Purpose | Scope | Example |
 |---------|---------|-------|---------|
 | **Key Results** | Measurable outcomes for Goals | Business metrics | "Customer satisfaction reaches 8.5" |
-| **Tasks** | Work items linked to Goals/Solutions | Activities | "Implement helper text for KR input" |
+| **Tasks** | Work items; a proposed solution is one, marked as a draft | Activities | "Implement helper text for KR input" |
 | **Solution Implementation** | Building the solution | Technical execution | Code changes, testing, deployment |
 
-### When to Create Tasks
+### When to Split into Subtasks
 
-Create Tasks (linked to a Solution) when:
+The chosen solution is the task. Make it an epic with subtasks when:
 - Implementation requires multiple discrete steps
 - Work spans multiple sessions or people
 - Progress tracking at granular level is needed
 
-For simple solutions, the Solution's `implementation` field may suffice without separate Tasks.
+A small solution stays one task.
 
 ## Integration with Stella's Data Model
 
-### Relevant Solution Fields
+### Relevant Fields of a Proposed Solution
 
-```python
-# Status tracking
-status = ForeignKey(SolutionStatus)  # open → evaluating → approved → implementing → implemented
+| On the task | What it holds |
+|---|---|
+| `is_draft` | proposed, not chosen yet |
+| `decision` | the check (verdict, for and against), its rivals, and whether it was chosen, superseded or not built |
+| `estimate` | the size (XS–XXL), from which the cost follows |
+| linked object | the opportunity it solves |
 
-# Progress tracking
-validation = FloatField()      # 0.0-1.0: How validated is the direction?
-implementation = FloatField()  # 0.0-1.0: How complete is the implementation?
-
-# DVF scores (help decide if ready for handoff)
-rating_desirability_score = FloatField()  # 0.0-1.0
-rating_viability_score = FloatField()      # 0.0-1.0
-rating_feasibility_score = FloatField()    # 0.0-1.0
-
-# Traceability
-opportunities = ManyToManyField(Opportunity)  # What this addresses
-tasks = ManyToManyField(Task)                 # Implementation work items
-goals = ManyToManyField(Goal)                 # Related goals
-```
+The captured share, cost and payback are read on the opportunity (`value_and_roi.md`). The fields of older `Solution` records are in `stella_data_model.md`.
 
 ### Traceability Chain
 
 ```
-Solution → addresses → Opportunity → derived from → Insights → linked to → Interactions
-    ↓
-  Tasks (implementation work items)
+Task or epic (solution) → solves → Opportunity → derived from → Insights → linked to → Interactions
     ↓
   Goals (optional strategic alignment)
 ```
@@ -217,7 +200,7 @@ This ensures every piece of implementation work traces back to customer needs.
 **Fix**: Always define measurable acceptance criteria
 
 ### 4. Skipping the Funnel
-**Problem**: Jumping from signal directly to solution
+**Problem**: Jumping from an unproven signal directly to a solution (a known change is a task and needs no funnel)
 **Symptom**: Building wrong thing, no traceability
 **Fix**: Document insight and opportunity before solution
 

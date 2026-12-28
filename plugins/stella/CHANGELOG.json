@@ -1,6 +1,60 @@
 {
   "versions": [
     {
+      "version": "0.7.3",
+      "id": "STE-7708",
+      "date": "2026-12-27",
+      "changes": [
+        "The update notice lists every change your install does not have yet, also one that was finished earlier and released later."
+      ]
+    },
+    {
+      "version": "0.7.2",
+      "id": "STE-7581",
+      "date": "2026-12-27",
+      "changes": [
+        "The Stella skill explains how the agent that leads an epic works at its check-ins: which subtasks wait for its question (request_user_input: about_slugs), how it asks a person to add or drop a subtask (split_change), and that a plan verdict names the plan_version it read."
+      ]
+    },
+    {
+      "version": "0.7.1",
+      "id": "STE-7549",
+      "date": "2026-12-27",
+      "changes": [
+        "The verified-improvement-loop skill covers the one-time probe: a custom check whose script runs once after the deploy and decides the check, instead of a window with daily wakes."
+      ]
+    },
+    {
+      "version": "0.6.32",
+      "date": "2026-12-27",
+      "changes": [
+        "An automation run limited to proposals proposes solutions as draft tasks too, like everyone else: it may call add_solution and no longer create_solution. The skills drop the exception."
+      ]
+    },
+    {
+      "version": "0.6.31",
+      "date": "2026-12-27",
+      "changes": [
+        "The Stella skills explain how one decision treats the solutions that are not picked: they stay for later, and decide_opportunity closes one as Won't do only when you name it in declined_slugs."
+      ]
+    },
+    {
+      "version": "0.6.30",
+      "date": "2026-12-27",
+      "changes": [
+        "The methodology skill explains value and return in one place: what a problem is worth per year, what share of it a solution captures, its cost and payback, the realized value, and when simple scores are enough. The older ROI formulas are gone.",
+        "Both skills teach how solutions are proposed now: as draft tasks on their opportunity, each with its own check, and one decision that chooses among them.",
+        "A new session's offer to validate an idea ends with proposing solutions as draft tasks and claiming the chosen one."
+      ]
+    },
+    {
+      "version": "0.6.29",
+      "date": "2026-12-27",
+      "changes": [
+        "The Stella skills say to prove a criterion before the merge first, then with a one-time probe, then with a window: a new custom check after deploy needs a proof entry with the reasons."
+      ]
+    },
+    {
       "version": "0.6.28",
       "date": "2026-12-27",
       "changes": [

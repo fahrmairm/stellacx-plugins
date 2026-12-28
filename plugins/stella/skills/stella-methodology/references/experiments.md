@@ -5,11 +5,11 @@
 This reference explains the concepts. The step-by-step procedure (register, open the window, record readings, decide) is the `verified-improvement-loop` skill; the tool calls are in the `stella-mcp` skill. Experiments sit in the funnel without a new entity: complexity is a first-class cost, and every new concept must earn its place.
 
 **Claims, tests and metrics each have one home:**
-- **Claims** live in the funnel. Insights claim something about the customer (observation or hypothesis). Opportunities claim a problem is worth solving now. Solutions claim a change will move the outcome. Each layer has its own method (evidence, "How might we", DVF).
+- **Claims** live in the funnel. Insights claim something about the customer (observation or hypothesis). Opportunities claim a problem is worth solving now. Proposed solutions claim a change will move the outcome. Each layer has its own method (evidence, "How might we", DVF).
 - **Tests** live in experiments. An experiment is not a claim and not an insight type. It is the procedure that turns a claim into evidence: one hypothesis, one primary metric, a baseline, a target, a kill threshold, guardrails and a decide-by date, then a result and a verdict.
 - **Metric definitions** live once, with goals and key results (the outcome; `outcome` key results are lagging, `process` key results are leading) and with Metrics (the measured series). Experiments reference them; they never redefine them. This follows Goal-Question-Metric: the goal says why, the hypothesis is the question, the metric answers it.
 
-**Where an experiment lives:** a typed, pre-registered `results.experiment` block on the task that runs the test. That task is linked (its linked object) to the `theory` insight or the solution it tests. A task is the unit of execution: it either implements a solution or runs an experiment.
+**Where an experiment lives:** a typed, pre-registered `results.experiment` block on the task that runs the test. That task is linked (its linked object) to the `theory` insight it tests (or an older `Solution` record). A task is the unit of execution: it either builds a solution or runs an experiment. When two rival solutions are both built for a test, Stella files the experiment that compares them, and a person says which one stays.
 
 **Rules:**
 1. **Pre-register before work starts:** hypothesis ("If we <change>, <metric> moves from <baseline> to <target>, because <reason>"), primary metric (reference a key result or Metric), baseline (value, window, source), target, kill threshold, guardrails, window (`window.length_days`, default 7 days). Stella stamps `registered_at` with its own clock the first time the block is complete. Registration is not edited afterwards; a correction before the window opens is a dated amendment with a reason that a project admin makes (`amend_experiment_registration`), and after the window opens the corrected hypothesis goes on a follow-up task.
@@ -32,7 +32,7 @@ This reference explains the concepts. The step-by-step procedure (register, open
 | Custom check after deploy | a short window after Online | an acceptance criterion that can only be read in production | yes, in `results.verification`, before the merge |
 
 - The **standard check** is configured per project, never per task: the project's connectors supply the health numbers (today Cloudflare zone analytics). A project without such a source gets Online only, and that is not a gap. A clear regression holds the task and asks its decider to revert or keep the change (gate `standard_check_regression`).
-- A **custom check is the exception**. A task gets one only when one of its acceptance criteria can only be read in production ("p95 under 400 ms", "no failed sync for 24 hours"). A simple UI fix has none. A missing custom check is not a gap: no tool warns about it and no report counts it.
+- A **custom check is the exception**. A task gets one only when one of its acceptance criteria can only be read in production ("p95 under 400 ms", "no failed sync for 24 hours"). Prove it before the merge when a test, a simulated clock or a staged run can; else with a one-time probe (one run of a check script); with a window only when time or real background load is what is tested. A new check says so in `proof`, or it is refused. A simple UI fix has none. A missing custom check is not a gap: no tool warns about it and no report counts it.
 - A custom check **registers a criterion, not a hypothesis**: the metric with its direction, the threshold that passes (`primary.target`), the line at which the change is undone (`primary.kill`), how it is read (a bound metric, a `read` naming the tool call or query, or a check script) and a window. A baseline is needed only when the criterion is a change against today's value. A guardrail is optional; each one given needs a tolerance.
 
 **A task is not a hypothesis: the custom check is capped by the estimate.** The smaller the task, the shorter the check. Anything that needs a week or a month is an experiment, and an experiment confirms or refutes a hypothesis. A task that blocks its successors for a 14-day window is the failure this rule prevents.
@@ -51,8 +51,8 @@ Windows are whole days (`window.length_days`), so XS and S register `length_days
 
 **Bound metrics: Stella reads it.** When the primary metric and every non-optional guardrail of a custom check are bound to project metrics (`metric_slug`) and the `experiment-review` flag is on, no agent is woken to verify it: Stella takes a `computed` reading from the metric values at each daily check time and at window end, reverts at once (verdict `refuted`) when the verdict is `killed` while the window is open, closes the task when the final verdict is `verified`, and otherwise asks the decider at window end. Data older than 48 h never verifies. Bind the metrics when you register a custom check whose numbers Stella already has (CI and deploy health metrics exist for every repo connector).
 
-**A hypothesis lives on an insight or a solution, and its experiment gets its own task.** Anything that needs **7 days or more**, or adoption, behaviour or KPI movement:
-1. Create a `theory` insight with the hypothesis (or use the solution it tests).
+**A hypothesis lives on an insight, and its experiment gets its own task.** Anything that needs **7 days or more**, or adoption, behaviour or KPI movement:
+1. Create a `theory` insight with the hypothesis.
 2. Create an **"Experiment: <short hypothesis>"** task linked to it (its linked object), with the full registration in `results.experiment` and `kind: "product"`.
 3. The implementation tasks may be its **predecessors**. The experiment task is **never a predecessor** of anything: its successors would stay Blocked for the whole window.
 4. A passive experiment task opens its window with `experiment_start_window` once the change is live.
@@ -64,7 +64,7 @@ Stella **nudges, never refuses**: `create_task`, `update_task` and `experiment_s
 **Timing guardrails need a pre-change measurement.** A guardrail on response time or duration is valid only if its baseline was measured and recorded (value, method, `measured_at`) **before** the change. Without one, register a **code-review guardrail** instead (for example "no new query per call beyond one COUNT on ~1.5k rows", checked in review). A response-time guardrail without a recorded baseline cannot be checked afterwards.
 
 **Moving a running window off a task:**
-1. Create the "Experiment: ..." task linked to the insight or solution, with the implementation task as its predecessor.
+1. Create the "Experiment: ..." task linked to the insight, with the implementation task as its predecessor.
 2. Copy the block. Stella stamps a new `registered_at` and refuses a backdated window, so open the window now with `length_days` rounded up to the original end.
 3. Re-record the readings taken so far on the new task (`experiment_record_reading`).
 4. Close the source task once its custom check passes.
