@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "0.7.4",
+      "id": "STE-7720",
+      "date": "2026-12-27",
+      "changes": [
+        "`get_opportunities(include_delivery=true)` and `get_journey_board` list solutions proposed as draft tasks next to `Solution` records; a validate task no longer changes the delivery verdict."
+      ]
+    },
+    {
       "version": "0.7.3",
       "id": "STE-7708",
       "date": "2026-12-27",
