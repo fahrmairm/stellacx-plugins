@@ -84,7 +84,8 @@ value_score = (value_customer_score + value_business_score) / 2
 
 **Effort in Stella:**
 
-- Scale: 1-5 (MINIMAL to EXTENSIVE)
+- Scale: `size` from XS to XXL (`get_opportunity`), read from the solutions, or the guess `size_guess` before one has an estimate
+- The older `effort` (1-5) stays readable: 1 = M, 2 = L, 3 = XL, 4 and 5 = XXL
 - Represents: Implementation effort (time, resources)
 
 **Plotting on Matrix:**

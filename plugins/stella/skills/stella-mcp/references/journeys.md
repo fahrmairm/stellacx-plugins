@@ -196,7 +196,7 @@ opportunity is an item with `on_roadmap` true (`update_opportunity(on_roadmap=tr
 version. Every item names its `goal_group` (the goal with the earliest end date it serves, or null) and
 `other_goal_ids`; `goal_groups` lists `goal_id`, `title`, `end_date` and `item_ids`, the group without a goal last.
 Every planned item also carries `rank` (set by hand, or null), `position` (its place in the order: ranked items,
-then unranked ones by earliest commitment and goal priority), `effort_state` (unsized, stub, sized, broken_down),
+then unranked ones by earliest commitment and goal priority), `size` (an opportunity's total size, null on a version), `effort_state` (unsized, stub, sized, broken_down),
 `remaining_hours` (`human` / `agent`, each `low` / `likely` / `high`) and `projection`: `projected_start`,
 `optimistic_finish`, `likely_finish`, `pessimistic_finish` and `bottleneck` (human or agent). Items draw their
 hours from the project's planned capacity week by week, strictly in that order; a `planned_start` is the first week

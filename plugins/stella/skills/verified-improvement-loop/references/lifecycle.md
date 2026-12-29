@@ -77,6 +77,8 @@ Targets, kills and `bound` may be text such as "at most 979 ms" or "under 0.2%" 
 
 After registration, `primary`, `guardrails`, `window` and `outcomes` stay as registered. The verdict reads the copy Stella takes at registration (`registered_goalposts`). A correction before the window opens is a dated amendment that only a project admin makes, with a reason: `amend_experiment_registration(slug, changes, reason)` updates the block and the copy and appends `{at, what, why, by, before, after}` to `amendments` (Stella writes that list). It is refused once the window opened or a verdict is stored: register the corrected hypothesis on a follow-up task (`kept_new_hypothesis`). A custom check (`results.verification`) has no amendment: fix it with `update_task` before its window opens.
 
+A custom check holds the tasks that come after its task only with `"blocking": true` (a boolean, set before the window opens, refused on an experiment). By default they start once the change is Online and its standard check settled.
+
 ## Phases
 
 `pre_registered` → `implementing` → `merged` → `verifying` → `verified` | `fixing` | `kept_new_hypothesis` → `kept` | `kept_followup` | `reverting` → `reverted`

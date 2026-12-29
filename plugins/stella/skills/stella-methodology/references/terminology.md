@@ -255,7 +255,7 @@ Each type sets `needs_verification` (is the claim factually true?) and/or `needs
 **Key Fields:**
 - `value_customer_score`: Value to customers (0.0 to 1.0)
 - `value_business_score`: Value to business (0.0 to 1.0)
-- `effort`: Implementation effort (1=MINIMAL, 2=LOW, 3=MEDIUM, 4=HIGH, 5=EXTENSIVE)
+- `size_guess`: Rough guess of the size (XS to XXL) until a solution has an estimate. `effort` is the same guess as the older number (1=M, 2=L, 3=XL, 4 and 5=XXL)
 - `validation`: Confidence level
 - Links to: `insights` (underlying customer observations)
 
@@ -283,7 +283,7 @@ From size M on, an opportunity also has a **potential**: what solving it is wort
 - **Realized value**: what a decision was really worth, recorded by a person after go-live.
 - **Verified / solved**: a task or epic is verified ("Does what we built work?"), an opportunity is solved ("Is the problem solved?").
 
-**Older `Solution` records** hold DVF scores (`rating = (desirability + viability + feasibility) / 3`), `complexity`, `validation` and `implementation` themselves. Read one as a proposed solution of its opportunity.
+**Older `Solution` records** hold DVF scores (`rating = (desirability + viability + feasibility) / 3`), `complexity` (the guessed size: 1=S, 2=M, 3=L, 4=XL, 5=XXL), `validation` and `implementation` themselves. Read one as a proposed solution of its opportunity.
 
 **Traceability Chain:**
 ```

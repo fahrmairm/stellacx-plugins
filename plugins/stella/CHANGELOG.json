@@ -1,7 +1,7 @@
 {
   "versions": [
     {
-      "version": "0.7.5",
+      "version": "0.7.7",
       "id": "STE-7582",
       "date": "2026-12-28",
       "changes": [
@@ -9,7 +9,15 @@
       ]
     },
     {
-      "version": "0.7.4",
+      "version": "0.7.6",
+      "id": "STE-7550",
+      "date": "2026-12-28",
+      "changes": [
+        "A custom check no longer holds the tasks after it: they start once the change is Online and its standard check settled. `blocking: true` on the check keeps them waiting."
+      ]
+    },
+    {
+      "version": "0.7.5",
       "id": "STE-7720",
       "date": "2026-12-27",
       "changes": [
@@ -17,11 +25,20 @@
       ]
     },
     {
-      "version": "0.7.3",
+      "version": "0.7.4",
       "id": "STE-7708",
       "date": "2026-12-27",
       "changes": [
         "The update notice lists every change your install does not have yet, also one that was finished earlier and released later."
+      ]
+    },
+    {
+      "version": "0.7.3",
+      "id": "STE-7613",
+      "date": "2026-12-27",
+      "changes": [
+        "Opportunities have a size from XS to XXL, like tasks: get_opportunity and get_roadmap return size, get_opportunities with include_size=true. size_guess in update_opportunity and update_solution sets a rough guess; effort and complexity still work.",
+        "validation_record_triage no longer needs effort: its size becomes the idea's size guess."
       ]
     },
     {

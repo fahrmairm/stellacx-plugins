@@ -187,11 +187,11 @@ All create params + `status`, `weight`, `emoji`, `add_*_slugs`, `remove_*_slugs`
 
 ## Opportunities
 
-**get_opportunities(external_ref=None, include_custom_fields=False, status_type=None, include_delivery=False, delivery=None, limit=None, offset=None)**
-Returns all opportunities (see "Paging the idea lists") with: id, title, summary, type, status, the ratings value_customer_score, value_business_score and effort (read them back before `update_opportunity` overwrites one), window_start, window_end, insight_slugs, interaction_slugs, source_slugs, solution_slugs, task_slugs, tag_names (plus the idea keys below). `include_delivery=true` adds `delivery`, the verdict of the detail page (STE-2873): `verdict` (`delivered`, `partly`, `in_delivery`, `not_started`, `no_evidence`), `reason`, `solutions` `[{slug, status, kind, outcome}]` (draft tasks, `kind: task`, and `Solution` records, `kind: solution`; `solution_slugs` lists the records only) and `tasks` `[{slug, status, state, online}]` (a draft is one once it is chosen; `state: check` is a validate task and never counts). `delivery="delivered"` keeps only that verdict: one call lists every open opportunity that looks done, with its evidence.
+**get_opportunities(external_ref=None, include_custom_fields=False, status_type=None, include_size=False, include_delivery=False, delivery=None, limit=None, offset=None)**
+Returns all opportunities (see "Paging the idea lists") with: id, title, summary, type, status, the ratings value_customer_score, value_business_score, size_guess (`XS` to `XXL` or null) and effort (the same guess as the older number) (read them back before `update_opportunity` overwrites one), window_start, window_end, insight_slugs, interaction_slugs, source_slugs, solution_slugs, task_slugs, tag_names (plus the idea keys below). `include_size=true` adds `size`, how large each is (as in `get_opportunity`, without hours). `include_delivery=true` adds `delivery`, the verdict of the detail page (STE-2873): `verdict` (`delivered`, `partly`, `in_delivery`, `not_started`, `no_evidence`), `reason`, `solutions` `[{slug, status, kind, outcome}]` (draft tasks, `kind: task`, and `Solution` records, `kind: solution`; `solution_slugs` lists the records only) and `tasks` `[{slug, status, state, online}]` (a draft is one once it is chosen; `state: check` is a validate task and never counts). `delivery="delivered"` keeps only that verdict: one call lists every open opportunity that looks done, with its evidence.
 
 **get_opportunity(slug)**
-Full details of one opportunity: description, scores, effort, custom_fields, comment_count, interaction/touchpoint/insight/source/related-opportunity slugs, `solution_slugs`, `task_slugs` (tasks linked to the opportunity itself) and `solution_task_slugs` (tasks linked, primary or additional, to any of its solutions, e.g. their implementation tasks).
+Full details of one opportunity: description, scores, `size` (its solutions' size, XS to XXL: `label`, `state` `sum` / `range` / `guess` / `none`, `level`, `at_least`, total hours; each entry of `solutions` has its own), size_guess, effort, custom_fields, comment_count, interaction/touchpoint/insight/source/related-opportunity slugs, `solution_slugs`, `task_slugs` (tasks linked to the opportunity itself) and `solution_task_slugs` (tasks linked, primary or additional, to any of its solutions, e.g. their implementation tasks).
 
 **create_opportunity()**
 | Parameter | Required | Type | Description |
@@ -223,7 +223,8 @@ One call sets everything: an unknown status, insight, journey, source or task sl
 | opportunity_type | str | OpportunityType name |
 | value_customer_score | float | Customer value score |
 | value_business_score | float | Business value score |
-| effort | int | Effort level |
+| size_guess | str | Rough guess of the size, `XS` to `XXL`; `""` clears it. Counts until a solution has an estimate |
+| effort | int | The same guess as the older number (1 = M, 2 = L, 3 = XL, 4 and 5 = XXL, 0 = none); removes the letter. Not together with `size_guess` |
 | insight_slugs | list[str] | Replace linked insights |
 | add_insight_slugs | list[str] | Add to linked insights |
 | remove_insight_slugs | list[str] | Remove from linked insights |
@@ -236,14 +237,14 @@ One call sets everything: an unknown status, insight, journey, source or task sl
 | tag_names | list[str] | Set tags (replaces the set) |
 | add_tag_names / remove_tag_names | list[str] | Add or remove tags, keep the others; the result has `tag_names` |
 | window_start, window_end | str | Time window (`YYYY-MM-DD`, `""` clears); the journey roadmap checks versions against it |
-| manual_human_hours, manual_agent_hours | float | Total effort set by hand, in hours of people and of agents; replaces the figure of the `effort` level when the roadmap sums up remaining effort. `clear_manual_effort=true` removes both |
+| manual_human_hours, manual_agent_hours | float | Total effort set by hand, in hours of people and of agents; replaces the figure of the guessed size when the roadmap sums up remaining effort. `clear_manual_effort=true` removes both |
 | on_roadmap | bool | `true` makes the opportunity a row of its own on the roadmap (`get_roadmap` item of `kind` "opportunity"), `false` removes it, also with a window. Stored null = automatic: a row while it has a window that has not ended |
 | roadmap_rank, clear_roadmap_rank | int, bool | Place of the opportunity in the roadmap's order (1 is first; the other initiatives are renumbered); `get_roadmap` projects finishes in that order. Needs an opportunity that is a roadmap item of its own. `clear_roadmap_rank=true` unranks it. The response carries `rank` |
 
 **delete_opportunity(slug)**
 
 **reframe_opportunity_as_solution(slug, problem_slug=None, problem_text=None)**
-Turns an opportunity that names a change ("Edge-cache static assets") into a solution (ADR 0006). Pass exactly one of `problem_slug` (an open opportunity of the project, the problem it solves) or `problem_text` (a new opportunity; first line the title). The solution takes title, summary, description, tags, sources, insights, journeys and touchpoints, comments and attachments; effort becomes its complexity. The problem takes the value scores, the insights and sources, and goals, decisions and roadmap fields. Open tasks move to the solution (a validate task always). The original closes with a status of type `reframed` and `custom_fields.reframed_to`; `resolve_slug` on it answers with the solution. Returns `solution_slug`, `problem_slug`, `problem_created`, `moved_task_slugs`, `moved_comment_count` and `url`. Nothing is written when it is refused. The opportunity page's "Turn into solution" button does the same.
+Turns an opportunity that names a change ("Edge-cache static assets") into a solution (ADR 0006). Pass exactly one of `problem_slug` (an open opportunity of the project, the problem it solves) or `problem_text` (a new opportunity; first line the title). The solution takes title, summary, description, tags, sources, insights, journeys and touchpoints, comments and attachments; the size guess becomes its complexity. The problem takes the value scores, the insights and sources, and goals, decisions and roadmap fields. Open tasks move to the solution (a validate task always). The original closes with a status of type `reframed` and `custom_fields.reframed_to`; `resolve_slug` on it answers with the solution. Returns `solution_slug`, `problem_slug`, `problem_created`, `moved_task_slugs`, `moved_comment_count` and `url`. Nothing is written when it is refused. The opportunity page's "Turn into solution" button does the same.
 
 **get_value_drivers(opportunity_slug)**
 What solving the opportunity is worth per year (ADR 0007): `drivers` (each with `id`, `driver_type`, `basis`, `params`, `confidence`, `ramp_months`, `reason`, `annual` `{low, mid, high}`), `annual_total` and `exposure` (the customer accounts whose sources back the opportunity, with revenue, health and counting sources; without access to accounts only `hidden_account_count`). Figures are signed, before confidence and computed at the time of the call. `annual: null` means an input is missing: `missing` says which. Never report it as 0. `withheld: true` (`annual_total_withheld`) means the figure exists but rests on a single customer account the caller may not open: say it is not shown, never that it is unknown, and do not try to work it out.
@@ -360,7 +361,8 @@ A solution's insights are its direct insights plus the insights of its linked op
 | rating_desirability_score | float | DVF: Desirability |
 | rating_viability_score | float | DVF: Viability |
 | rating_feasibility_score | float | DVF: Feasibility |
-| complexity | int | Complexity level |
+| size_guess | str | Rough guess of the size, `S` to `XXL` (no `XS`); `""` clears it. Stored as `complexity` |
+| complexity | int | The same guess as the older number (1 = S to 5 = XXL). Not together with `size_guess` |
 | manual_human_hours, manual_agent_hours | float | Total effort set by hand, in hours of people and of agents; replaces the figure of the `complexity` level when the roadmap sums up remaining effort. `clear_manual_effort=true` removes both |
 | validation | float | Validation progress |
 | implementation | float | Implementation progress |
@@ -405,8 +407,8 @@ To validate an idea yourself with the person, for example while you brainstorm o
 
 When a session starts on an open question, ask once before any research or lookup whether to validate it as an idea, and on yes run that flow in this order: file, claim, brainstorm, record evidence, recommend, a person decides on the problem; after a `go`, propose and check the solutions, and a person chooses. On no, file nothing. The steps are in the `stella-methodology` skill, section "Validating an idea in the session that explores it" of its idea flow.
 
-**validation_record_triage(slug, shape, size, value_customer, value_business, effort, confidence, reason, problem=None, desirability=None, viability=None, feasibility=None)**
-`shape` `problem`, `solution` or `task` (a shape the filing stored replaces it); `size` `XS`/`S`/`M`/`L`/`XL`/`XXL`; values and `confidence` 0–1; `effort` 0–5. On a solution-shaped opportunity, `problem` (one line, first line the title) names the problem it is reframed to; a solution's triage also rates the three DVF scores. The scores go to the idea. A `task` idea is retyped: a coding task is filed (not dispatched), the idea closes as `filed_as_task` and the validate task closes done; any other goes on to Evidence, whatever its size. Once per task.
+**validation_record_triage(slug, shape, size, value_customer, value_business, confidence, reason, effort=None, problem=None, desirability=None, viability=None, feasibility=None)**
+`shape` `problem`, `solution` or `task` (a shape the filing stored replaces it); `size` `XS`/`S`/`M`/`L`/`XL`/`XXL`; values and `confidence` 0–1; `effort` is optional and only kept in the record. `size` becomes the idea's size guess. On a solution-shaped opportunity, `problem` (one line, first line the title) names the problem it is reframed to; a solution's triage also rates the three DVF scores. The scores go to the idea. A `task` idea is retyped: a coding task is filed (not dispatched), the idea closes as `filed_as_task` and the validate task closes done; any other goes on to Evidence, whatever its size. Once per task.
 
 **validation_link_evidence(slug, kind, evidence_slug, reason, confidence=None, stance=None)**
 `kind` `insight`, `source` or `metric`. An insight or source is added to the idea; a metric is recorded on the task only. `confidence` (0–1) is appended to `confidence_log` and, on an opportunity, written to its `validation`. `stance` `for` or `against` says which way it points (left out, it counts as for); the opportunity page counts both. Refused before triage, after a retype and once decided.
