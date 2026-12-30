@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.7.8",
+      "id": "STE-7583",
+      "date": "2026-12-29",
+      "changes": [
+        "Every task that is split is an epic: an Implement or Implement Solution task estimated L or larger becomes one while it is still planned, so its plan needs `split` or `plan_estimate`.",
+        "`split_task` works on an epic only, and `update_task(continue_with=...)` on an epic with the Epic activity always names the implementer setting."
+      ]
+    },
+    {
       "version": "0.7.7",
       "id": "STE-7582",
       "date": "2026-12-28",
