@@ -304,12 +304,42 @@ function updateBanner($: EngineInterface, ui: Ui, state: PluginUpdate) {
   )
 }
 
+/** This session's task and how many tasks wait for the person, as far as they are loaded. */
+function glance(snap: Snapshot, slug: string | null): string[] {
+  const task = snap.current
+  const parts = task ? [task.slug, task.status_title ?? task.status] : [slug]
+  if (snap.waiting.length > 0) {
+    parts.push(`${snap.waiting.length} waiting`)
+  }
+  return parts.filter((part): part is string => Boolean(part))
+}
+
 /** The small form of a minimized pane: what reads at a glance. */
 export function drawGlance(ui: Ui, snap: Snapshot) {
   const { Text } = ui
-  const task = snap.current
-  const head = task ? `${task.slug} · ${task.status_title ?? task.status ?? ''}` : 'Stella'
-  return <Text>{snap.waiting.length > 0 ? `${head} · ${snap.waiting.length} waiting` : head}</Text>
+  const parts = glance(snap, null)
+  return <Text>{(snap.current ? parts : ['Stella', ...parts]).join(' · ')}</Text>
+}
+
+/** The row above the prompt while the pane is closed: the same glance, and the way into the pane. */
+export function drawRow(
+  ui: Ui,
+  snap: Snapshot,
+  slug: string | null,
+  on: { open: () => Promise<void>; hide: () => Promise<void> },
+) {
+  const { Box, Button, Text } = ui
+  return (
+    <Box flexDirection="row" gap={1} alignItems="center" justifyContent="space-between">
+      <Text dimColor wrap="truncate">
+        {['Stella', ...glance(snap, slug)].join(' · ')}
+      </Text>
+      <Box flexDirection="row" gap={1} alignItems="center" flexShrink={0}>
+        <Button key="open-pane" label="Open" onPress={on.open} />
+        <Button key="hide-row" label="Hide" plain dimColor onPress={on.hide} />
+      </Box>
+    </Box>
+  )
 }
 
 /** The docked pane. */

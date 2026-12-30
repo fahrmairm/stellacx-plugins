@@ -47,7 +47,7 @@ export type PaneView = 'tasks' | 'waiting' | 'new'
 export type LoadState = {
   isLoading: boolean
   error: string | null
-  /** When this session's task and the waiting count were last loaded (what the minimized widget draws). */
+  /** When this session's task and the waiting count were last loaded (what the row above the prompt draws). */
   refreshedAt: number | null
   /** When the full pane's lists were last loaded; absent in a value an earlier version stored. */
   paneAt?: number | null
@@ -95,6 +95,7 @@ declare module 'claude-code' {
     'stella': {
       project: string | null
       isLinked: boolean
+      isClosedByHand: boolean
       me: string | null
       projects: Shaped<StellaProject[]>
       tasks: Shaped<StellaTask[]>

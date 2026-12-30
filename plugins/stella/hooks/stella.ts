@@ -16,6 +16,8 @@ import type {
 export const SERVER = 'plugin:stella:stella'
 /** How often the pane loads its data again while it is open. */
 export const REFRESH_MS = 60_000
+/** How often the row above the prompt loads its data again while the pane is closed. */
+export const ROW_REFRESH_MS = 5 * REFRESH_MS
 /** The fields of a task the lists, the widget and this session's card draw (`get_tasks(fields=…)`). */
 const TASK_FIELDS = [
   'title',
@@ -40,6 +42,8 @@ export const project = atom({ plugin: 'stella', key: 'project' } as const, null)
 export const me = atom({ plugin: 'stella', key: 'me' } as const, null)
 /** Whether this checkout belongs to Stella: its branch names a task or its origin is a repo connector. */
 export const isLinked = atom({ plugin: 'stella', key: 'isLinked' } as const, false)
+/** Whether the person closed the pane by hand: it does not open by itself again in this session. */
+export const isClosedByHand = atom({ plugin: 'stella', key: 'isClosedByHand' } as const, false)
 export const projects = atom({ plugin: 'stella', key: 'projects' } as const, [], { shape: SHAPE })
 export const tasks = atom({ plugin: 'stella', key: 'tasks' } as const, [], { shape: SHAPE })
 export const waiting = atom({ plugin: 'stella', key: 'waiting' } as const, [], { shape: SHAPE })
@@ -183,25 +187,20 @@ async function loadProjects($: EngineInterface): Promise<StellaProject[]> {
   return unique
 }
 
-/** Finds the project whose repository connector is this checkout's origin, remembered per repo. */
+/**
+ * Finds the project that works on this checkout's origin, remembered per repo. Any project member may
+ * ask (`list_repo_connectors` needs the builder role). A failed lookup throws: it is no "no match".
+ */
 async function projectOfRepo($: EngineInterface, repo: string, candidates: StellaProject[]): Promise<string | null> {
+  const isCandidate = (key: unknown) => candidates.some(item => item.key === key)
   const remembered = await $.store.get(`project:${repo}`)
-  if (typeof remembered === 'string' && candidates.some(item => item.key === remembered)) {
+  if (typeof remembered === 'string' && isCandidate(remembered)) {
     return remembered
   }
-  const matches = await Promise.all(
-    candidates.map(async item => {
-      try {
-        const listed = await call<{ connectors: Json[] }>($, 'list_repo_connectors', { project_key: item.key })
-        const isMatch = listed.connectors.some(connector => repoOf(String(connector.repo_url ?? '')) === repo)
-        return isMatch ? item.key : null
-      } catch {
-        // list_repo_connectors needs the builder role: projects it refuses cannot match.
-        return null
-      }
-    }),
-  )
-  const found = matches.find(key => key !== null) ?? null
+  // Built from owner/repo, so a token in the remote's URL never leaves the machine.
+  const git_remote = `https://github.com/${repo}`
+  const { matches } = await call<{ matches: Json[] }>($, 'resolve_repo_project', { git_remote })
+  const found = str(matches.find(match => isCandidate(match.project_key))?.project_key)
   if (found) {
     await $.store.set(`project:${repo}`, found)
   }
@@ -249,7 +248,8 @@ export async function chooseProject($: EngineInterface, key: string): Promise<vo
  * How much a load fetches (STE-7687). A plugin update reloads the plugin in every open session at
  * once, so each session loads only what it draws:
  * - `session`: which project and task this session belongs to. No call once `$.state` knows them.
- * - `glance`: what the minimized widget draws, this session's task and the waiting count.
+ * - `glance`: what the row above the prompt and a minimized widget draw, this session's task and
+ *   the waiting count.
  * - `pane`: the full pane's lists too.
  */
 export type Depth = 'session' | 'glance' | 'pane'
@@ -258,6 +258,8 @@ const RANK: Record<Depth, number> = { session: 0, glance: 1, pane: 2 }
 let inFlight: { depth: Depth; done: Promise<void> } | null = null
 /** When a load of that depth last began, so a failing one is not started again by its own redraw. */
 const triedAt: Partial<Record<Depth, number>> = {}
+/** How many loads in a row failed, for the pause before the project is looked up again. */
+let failures = 0
 
 /**
  * Loads from Stella; a call while a load of at least that depth runs waits for that one. After a
@@ -293,6 +295,25 @@ export function isDue(state: LoadState, depth: Depth, now: number): boolean {
     return state.refreshedAt === null && tried === null
   }
   return [state.paneAt ?? null, tried].every(at => at === null || now - at >= REFRESH_MS)
+}
+
+/** Whether the row above the prompt needs its data again: neither loaded nor tried in the last minutes. */
+export async function isRowDue($: EngineInterface): Promise<boolean> {
+  const { refreshedAt } = await read($, load)
+  const now = await $.clock.now()
+  return [refreshedAt, triedAt.glance ?? null].every(at => at === null || now - at >= ROW_REFRESH_MS)
+}
+
+/**
+ * Whether to look up this session's project again: the lookup failed (not signed in yet, Stella
+ * restarting), so nothing knows yet whether the row belongs here. After 1, 2, 4, then every 5 minutes.
+ */
+export async function isSessionDue($: EngineInterface): Promise<boolean> {
+  if ((await read($, project)) !== null) {
+    return false
+  }
+  const pause = Math.min(ROW_REFRESH_MS, REFRESH_MS * 2 ** Math.max(0, failures - 1))
+  return triedAt.session === undefined || (await $.clock.now()) - triedAt.session >= pause
 }
 
 /** How long to wait for a drawing that still runs before its load is tried again. */
@@ -333,7 +354,8 @@ async function reload($: EngineInterface, depth: Depth): Promise<void> {
       throw new StellaError('This Stella account has no projects.')
     }
     if (depth === 'session') {
-      await update($, load, state => ({ ...state, isLoading: false }))
+      failures = 0
+      await update($, load, state => ({ ...state, isLoading: false, error: null }))
       return
     }
     const isPane = depth === 'pane'
@@ -344,6 +366,7 @@ async function reload($: EngineInterface, depth: Depth): Promise<void> {
         await refreshRequests($, key)
       }
     }
+    failures = 0
     const now = await $.clock.now()
     await update($, load, state => ({
       isLoading: false,
@@ -352,6 +375,7 @@ async function reload($: EngineInterface, depth: Depth): Promise<void> {
       paneAt: isPane ? now : (state.paneAt ?? null),
     }))
   } catch (error) {
+    failures += 1
     await update($, load, state => ({ ...state, isLoading: false, error: describe(error) }))
   }
 }
@@ -591,7 +615,15 @@ export async function editCapture($: EngineInterface, change: Partial<CaptureDra
   await update($, capture, state => ({ ...state, ...change }))
 }
 
-/** Whether the pane should open by itself: only in a checkout that belongs to Stella. */
+/** Whether this checkout belongs to Stella: only there the row shows and the pane opens by itself. */
 export async function belongsToStella($: EngineInterface): Promise<boolean> {
   return read($, isLinked)
+}
+
+export async function wasClosedByHand($: EngineInterface): Promise<boolean> {
+  return read($, isClosedByHand)
+}
+
+export async function setClosedByHand($: EngineInterface, isClosed: boolean): Promise<void> {
+  await update($, isClosedByHand, () => isClosed)
 }

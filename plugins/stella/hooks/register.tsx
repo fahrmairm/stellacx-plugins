@@ -5,16 +5,20 @@ import {
   adoptTask,
   belongsToStella,
   isDue,
+  isRowDue,
+  isSessionDue,
   loadIfDue,
   refresh,
   REFRESH_MS,
   sessionTask,
+  setClosedByHand,
   SERVER,
   snapshot,
+  wasClosedByHand,
 } from './stella'
 import type { Depth } from './stella'
 import { checkForUpdate, updateSnapshot } from './update'
-import { drawGlance, drawPane } from './views'
+import { drawGlance, drawPane, drawRow } from './views'
 
 const PANE = 'stella'
 const TITLE = 'Stella'
@@ -49,22 +53,43 @@ function isOnTask(e: Record<string, unknown>, slug: string): boolean {
   return e.app_label === 'tasks' && e.model === 'task' && e.slug === slug
 }
 
-/** Set once the person closes the pane by hand: it no longer opens by itself, until /stella. */
-const DISMISSED = 'paneDismissed'
+/** Set once the person hides the row above the prompt, on this machine, until /stella. */
+const ROW_HIDDEN = 'rowHidden'
 
 /**
- * Opens the pane by itself only beside the chat in Desktop, only in a checkout that belongs to
- * Stella, and minimized (a widget the person expands). Not while the `openPaneAutomatically`
- * option is off or after the person closed the pane by hand; /stella opens it anywhere.
+ * Opens the pane by itself only while the `openPaneAutomatically` option is on, beside the chat in
+ * Desktop and in a checkout that belongs to Stella. It asks for the minimized widget, which Desktop
+ * does not draw yet (it docks the pane instead, anthropics/claude-code#110908): off by default.
  */
 async function openBesideTheChat($: EngineInterface, isAutomatic: boolean): Promise<void> {
-  if (!isAutomatic || (await $.store.get(DISMISSED)) === true) {
+  if (!isAutomatic || (await wasClosedByHand($))) {
     return
   }
   const surfaces = await $.session.surfaces()
   if (surfaces.includes('desktop') && !(await isOpen($)) && (await belongsToStella($))) {
     await $.ui.open({ id: PANE, title: TITLE, placement: 'widget' })
+    $.ui.invalidate('ui.render')
   }
+}
+
+/** Opens the pane in full because the person asked: with /stella or the row above the prompt. */
+async function openPane($: EngineInterface): Promise<void> {
+  await setClosedByHand($, false)
+  await $.store.set(ROW_HIDDEN, false)
+  await $.ui.open({ id: PANE, title: TITLE, focus: true })
+  $.ui.invalidate('ui.render') // The row above the prompt makes way for the pane.
+  void refresh($)
+}
+
+/** Whether the row above the prompt stands in for the pane: closed, in a Stella checkout, not hidden. */
+async function isRowWanted($: EngineInterface): Promise<boolean> {
+  return (await belongsToStella($)) && (await $.store.get(ROW_HIDDEN)) !== true && !(await isOpen($))
+}
+
+async function hideRow($: EngineInterface): Promise<void> {
+  await $.store.set(ROW_HIDDEN, true)
+  $.ui.invalidate('ui.render')
+  $.ui.toast('The Stella row is hidden. /stella opens the pane and brings the row back.')
 }
 
 async function isOpen($: EngineInterface): Promise<boolean> {
@@ -75,11 +100,27 @@ async function isOpen($: EngineInterface): Promise<boolean> {
 /** What the pane last drew: the minimized widget or the full pane. It draws again when that changes. */
 let drawn: Depth = 'glance'
 
-/** Brings an open pane up to date with what it draws; a closed one, or one behind another tab, loads nothing. */
-async function refreshOpenPane($: EngineInterface): Promise<void> {
+/**
+ * Brings what is on screen up to date: an open pane with what it draws (nothing while it is behind
+ * another tab), else the row above the prompt, less often. While the project of this session is not
+ * known because its lookup failed, it looks it up again: only then the row can show.
+ */
+async function refreshWhatShows($: EngineInterface): Promise<void> {
   const pane = (await $.ui.panes()).find(item => item.id === PANE)
-  if (pane?.isPlaced && (drawn === 'glance' || pane.isShown)) {
-    await refresh($, drawn)
+  if (pane?.isPlaced) {
+    if (drawn === 'glance' || pane.isShown) {
+      await refresh($, drawn)
+    }
+    return
+  }
+  if (!(await $.session.surfaces()).includes('desktop')) {
+    return
+  }
+  if (await isSessionDue($)) {
+    await refresh($, 'session')
+  }
+  if ((await isRowWanted($)) && (await isRowDue($))) {
+    await refresh($, 'glance')
   }
 }
 
@@ -96,7 +137,7 @@ function everyMinute($: EngineInterface, tick: () => void): void {
 }
 
 export const register: Register = (on, options) => {
-  const isAutomatic = options.openPaneAutomatically !== false
+  const isAutomatic = options.openPaneAutomatically === true
 
   // Claude Desktop starts its sessions headless (an SDK host) and attaches its surface afterwards,
   // so the pane opens on whichever comes last: the session's start or Desktop attaching.
@@ -106,7 +147,7 @@ export const register: Register = (on, options) => {
     void refresh($, 'session').then(() => openBesideTheChat($, isAutomatic))
     void checkForUpdate($)
     everyMinute($, () => {
-      void refreshOpenPane($)
+      void refreshWhatShows($)
       void checkComments($) // With the pane closed too: the session needs to hear about comments.
     })
     return next(e)
@@ -119,19 +160,18 @@ export const register: Register = (on, options) => {
   })
 
   on('command.run', { command: 'stella' }, async $ => {
-    await $.store.set(DISMISSED, false)
-    await $.ui.open({ id: PANE, title: TITLE, focus: true })
-    void refresh($)
+    await openPane($)
     return { text: 'Stella pane opened.' }
   })
 
-  // Closing the pane by hand says the person does not want it opening by itself.
+  // The row above the prompt takes the place of a closed pane.
   on('ui.close', { id: PANE }, async ($, e, next) => {
-    if (e.origin.kind === 'person' && (await $.store.get(DISMISSED)) !== true) {
-      await $.store.set(DISMISSED, true)
-      $.ui.toast('The Stella pane no longer opens by itself: /stella opens it again.')
+    if (e.origin.kind === 'person') {
+      await setClosedByHand($, true)
     }
-    return next(e)
+    const closed = await next(e)
+    $.ui.invalidate('ui.render')
+    return closed
   }).catch(($, e, next) => next(e))
 
   // An "Open in…" prompt names its task: the session works on it from the first prompt on, and
@@ -183,5 +223,18 @@ export const register: Register = (on, options) => {
     }
     const notice = await updateSnapshot($)
     return drawPane($, ui, snap, notice, Math.max(20, e.props.bodyColumns), now)
+  })
+
+  // The way into a closed pane that needs no command: Desktop offers a plugin no entry of its own in
+  // the side panel's menu or the session's side bar. It draws what is known and loads nothing: every
+  // open session draws it at once after a plugin update (STE-7687), the timer brings the data.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.surface !== 'desktop' || e.props.hasSurvey || !(await isRowWanted($))) {
+      return next(e)
+    }
+    return drawRow($.ui.resolve(e), await snapshot($), await sessionTask($), {
+      open: () => openPane($),
+      hide: () => hideRow($),
+    })
   })
 }

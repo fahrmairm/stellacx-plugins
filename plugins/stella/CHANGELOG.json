@@ -1,6 +1,23 @@
 {
   "versions": [
     {
+      "version": "0.7.10",
+      "id": "dependents-start-at-online",
+      "date": "2026-12-30",
+      "changes": [
+        "Tasks after a coding task start once its change is Online. They no longer wait for its standard check after deploy. A decision to revert holds the ones that have not started, and `blocking: true` on a custom check still keeps them waiting."
+      ]
+    },
+    {
+      "version": "0.7.9",
+      "id": "STE-7797",
+      "date": "2026-12-30",
+      "changes": [
+        "A Stella row above the message box in Claude Desktop opens the pane with one click and shows this session's task and what waits for you. Hide removes it until /stella.",
+        "The pane no longer opens by itself in every session. Turn on \"Open the Stella pane automatically\" in the plugin's options to get that back."
+      ]
+    },
+    {
       "version": "0.7.8",
       "id": "STE-7583",
       "date": "2026-12-29",

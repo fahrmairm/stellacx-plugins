@@ -18,6 +18,20 @@ const PANE = {
     view: {},
   },
 } as const
+const ROW = {
+  plugin: PLUGIN,
+  component: 'AbovePrompt',
+  requestId: 'above-prompt',
+  props: {
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking: false,
+    maxRows: 10,
+    bodyColumns: 100,
+    scroll: { offset: 0, bodyRows: 10 },
+    view: {},
+  },
+} as const
 const SURFACES = ['terminal', 'desktop'] as const
 const ME = 'dev@example.test'
 
@@ -75,8 +89,8 @@ function answer(tool: string, args: Args): unknown {
       return { ...task(String(args.slug)), work_on_it: { prompt: `Work on ${String(args.slug)} on its branch.` } }
     case 'create_task':
       return { id: 'STE-10', slug: 'STE-10' }
-    case 'list_repo_connectors':
-      return { connectors: [{ id: 1, repo_url: 'https://github.com/acme/app' }] }
+    case 'resolve_repo_project':
+      return { matches: args.git_remote === 'https://github.com/acme/app' ? [{ project_key: 'STE', connector_id: 1 }] : [] }
     default:
       return {}
   }
@@ -220,8 +234,10 @@ async function startOnDesktopWith(
   isAttachedLater = false,
   stored: Args = {},
   branch = 'main',
+  isDown = false,
 ) {
   const host = fakeHost(on, branch, origin, stored)
+  host.server.isDown = isDown
   const opened: Opened[] = []
   const seat = { isShown: true }
   let surfaces: RenderSurface[] = isAttachedLater ? [] : ['desktop']
@@ -247,25 +263,25 @@ async function startOnDesktopWith(
   return { opened, host, seat }
 }
 
-test('Desktop opens the pane by itself in a checkout that belongs to Stella', async ($, on) => {
+test('with the option on, Desktop opens the pane by itself in a checkout that belongs to Stella', { options: { openPaneAutomatically: true } }, async ($, on) => {
   const opened = await startOnDesktop($, on, 'https://github.com/acme/app.git')
 
   expect(opened).toEqual(['stella'])
 })
 
-test('Desktop opens the pane once it attaches to a session it started headless', async ($, on) => {
+test('Desktop opens the pane once it attaches to a session it started headless', { options: { openPaneAutomatically: true } }, async ($, on) => {
   const opened = await startOnDesktop($, on, 'https://github.com/acme/app.git', true)
 
   expect(opened).toEqual(['stella'])
 })
 
-test('Desktop leaves the pane closed in a checkout Stella does not know', async ($, on) => {
+test('Desktop leaves the pane closed in a checkout Stella does not know', { options: { openPaneAutomatically: true } }, async ($, on) => {
   const opened = await startOnDesktop($, on, 'git@github.com:someone/elsewhere.git')
 
   expect(opened).toEqual([])
 })
 
-test('Desktop opens the pane by itself minimized, /stella opens it in full', async ($, on) => {
+test('Desktop is asked for the minimized pane, /stella opens it in full', { options: { openPaneAutomatically: true } }, async ($, on) => {
   const { opened, host } = await startOnDesktopWith($, on, 'https://github.com/acme/app.git')
 
   expect(opened).toEqual([{ id: 'stella', placement: 'widget', focus: undefined }])
@@ -274,22 +290,7 @@ test('Desktop opens the pane by itself minimized, /stella opens it in full', asy
   expect(opened.at(-1)).toEqual({ id: 'stella', placement: undefined, focus: true })
 })
 
-// The kit raises no `ui.close` with the person's origin: this starts from what that close stores.
-test('a pane closed by hand stays closed in new sessions until /stella', async ($, on) => {
-  const { opened, host } = await startOnDesktopWith($, on, 'https://github.com/acme/app.git', false, { paneDismissed: true })
-
-  expect(opened).toEqual([])
-  await $.command.run(STELLA_COMMAND)
-  await host.clock.advance(1) // Settles the refresh /stella leaves running.
-  expect(opened.map(open => open.focus)).toEqual([true])
-  // Closed again (not by hand), the next session opens it by itself once more.
-  opened.length = 0
-  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
-  await host.clock.advance(1)
-  expect(opened.map(open => open.placement)).toEqual(['widget'])
-})
-
-test('the openPaneAutomatically option off keeps the pane closed', { options: { openPaneAutomatically: false } }, async ($, on) => {
+test('the pane stays closed by itself unless the option is on', async ($, on) => {
   const opened = await startOnDesktop($, on, 'https://github.com/acme/app.git')
 
   expect(opened).toEqual([])
@@ -308,11 +309,11 @@ function counted(calls: Call[]): Record<string, number> {
 }
 
 // STE-7687: a plugin update starts the plugin again in every open session at once.
-test('a session start loads no tasks, and none again once the session knows its project', async ($, on) => {
+test('a session start loads no tasks, and none again once the session knows its project', { options: { openPaneAutomatically: true } }, async ($, on) => {
   const { host, opened } = await startOnDesktopWith($, on, APP, true)
 
   expect(opened).toEqual([{ id: 'stella', placement: 'widget', focus: undefined }])
-  expect(counted(host.calls)).toEqual({ list_projects: 1, list_repo_connectors: 1 })
+  expect(counted(host.calls)).toEqual({ list_projects: 1, resolve_repo_project: 1 })
 
   host.calls.length = 0
   await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
@@ -320,16 +321,113 @@ test('a session start loads no tasks, and none again once the session knows its 
   expect(host.calls).toEqual([])
 })
 
-test('a closed pane loads nothing by the minute', async ($, on) => {
-  const { host, opened } = await startOnDesktopWith($, on, APP, false, { paneDismissed: true })
-  expect(opened).toEqual([])
+test('the row above the prompt opens the closed pane and makes way for it', async ($, on) => {
+  const { host, opened } = await startOnDesktopWith($, on, APP, false, {}, 'agent/ste-7-pane')
+  const ui = await $.ui.mount({ ...ROW, surface: 'desktop' })
 
-  host.calls.length = 0
-  await host.clock.advance(180_000)
-  expect(host.calls).toEqual([])
+  expect(await ui.find({ type: 'Text', text: /Stella · STE-7/ })).toBeDefined()
+  await ui.press({ key: 'open-pane' })
+  await host.clock.advance(1) // Settles the refresh the press leaves running.
+  expect(opened).toEqual([{ id: 'stella', placement: undefined, focus: true }])
+  await ui.redraw(ROW.props)
+  expect(await ui.find({ key: 'open-pane' })).toBeUndefined()
+
+  // Closed again, the row is back.
+  opened.length = 0
+  await ui.redraw(ROW.props)
+  expect(await ui.find({ key: 'open-pane' })).toBeDefined()
+  await ui.unmount()
 })
 
-test('the minimized widget loads this session task and the waiting count, not the lists', async ($, on) => {
+test('the row shows only on Desktop, in a checkout Stella knows, and not over a survey', async ($, on) => {
+  await startOnDesktopWith($, on, APP)
+  const terminal = await $.ui.mount({ ...ROW, surface: 'terminal' })
+  expect(await terminal.find({ key: 'open-pane' })).toBeUndefined()
+  await terminal.unmount()
+  const survey = await $.ui.mount({ ...ROW, props: { ...ROW.props, hasSurvey: true }, surface: 'desktop' })
+  expect(await survey.find({ key: 'open-pane' })).toBeUndefined()
+  await survey.unmount()
+})
+
+test('the row stays away in a checkout Stella does not know', async ($, on) => {
+  const { host } = await startOnDesktopWith($, on, 'git@github.com:someone/elsewhere.git')
+  const ui = await $.ui.mount({ ...ROW, surface: 'desktop' })
+  expect(await ui.find({ key: 'open-pane' })).toBeUndefined()
+
+  host.calls.length = 0
+  await host.clock.advance(600_000)
+  expect(host.calls).toEqual([])
+  await ui.unmount()
+})
+
+test('the row shows once a lookup that failed at the start succeeds, tried again ever less often', async ($, on) => {
+  const { host } = await startOnDesktopWith($, on, APP, false, {}, 'main', true)
+  const ui = await $.ui.mount({ ...ROW, surface: 'desktop' })
+  expect(await ui.find({ key: 'open-pane' })).toBeUndefined()
+
+  // Failing on, it asks after 1, 2 and 4 minutes, then every 5: four times in 15 minutes, not 15.
+  host.calls.length = 0
+  await host.clock.advance(900_000)
+  expect(counted(host.calls)).toEqual({ list_projects: 4 })
+
+  host.server.isDown = false
+  await host.clock.advance(360_000)
+  expect(await ui.find({ key: 'open-pane' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a hidden row stays hidden and loads nothing until /stella', async ($, on) => {
+  const { host, opened } = await startOnDesktopWith($, on, APP)
+  const ui = await $.ui.mount({ ...ROW, surface: 'desktop' })
+  await ui.press({ key: 'hide-row' })
+  await ui.redraw(ROW.props)
+  expect(await ui.find({ key: 'open-pane' })).toBeUndefined()
+
+  host.calls.length = 0
+  await host.clock.advance(600_000)
+  expect(host.calls).toEqual([])
+  await $.session.start({ cwd: '/work/app', surface: 'desktop', isInteractive: true })
+  await ui.redraw(ROW.props)
+  expect(await ui.find({ key: 'open-pane' })).toBeUndefined()
+
+  await $.command.run(STELLA_COMMAND)
+  await host.clock.advance(1) // Settles the refresh /stella leaves running.
+  opened.length = 0 // The pane is closed again.
+  await ui.redraw(ROW.props)
+  expect(await ui.find({ key: 'open-pane' })).toBeDefined()
+  await ui.unmount()
+})
+
+// STE-7687: every open session draws its row at once after a plugin update.
+test('drawing the row loads nothing, the timer loads it at a moment of its own and every five minutes', async ($, on) => {
+  const { host } = await startOnDesktopWith($, on, APP, false, {}, 'agent/ste-7-pane')
+  host.calls.length = 0
+  const ui = await $.ui.mount({ ...ROW, surface: 'desktop' })
+  await ui.redraw(ROW.props)
+  await host.clock.advance(4_990)
+  expect(host.calls).toEqual([])
+
+  await host.clock.advance(55_008)
+  expect(counted(host.calls)).toEqual({ get_task: 1, get_tasks: 1, list_comments: 1 })
+  expect(await ui.find({ type: 'Text', text: /Stella · STE-7 · In Progress · 1 waiting/ })).toBeDefined()
+
+  host.calls.length = 0
+  await host.clock.advance(240_000)
+  expect(counted(host.calls)).toEqual({ list_comments: 4 })
+  await host.clock.advance(60_000)
+  expect(counted(host.calls)).toEqual({ get_task: 1, get_tasks: 1, list_comments: 5 })
+  await ui.unmount()
+})
+
+test('a row whose load fails tries again after five minutes, not every minute', async ($, on) => {
+  const { host } = await startOnDesktopWith($, on, APP)
+  host.server.isDown = true
+  host.calls.length = 0
+  await host.clock.advance(180_000)
+  expect(counted(host.calls)).toEqual({ get_tasks: 1 })
+})
+
+test('the minimized widget loads this session task and the waiting count, not the lists', { options: { openPaneAutomatically: true } }, async ($, on) => {
   const { host } = await startOnDesktopWith($, on, APP, false, {}, 'agent/ste-7-pane')
   host.calls.length = 0
   const ui = await $.ui.mount({ ...WIDGET, surface: 'desktop' })
@@ -345,7 +443,7 @@ test('the minimized widget loads this session task and the waiting count, not th
   await ui.unmount()
 })
 
-test('expanding the pane loads its lists, and the minute timer keeps them up to date', async ($, on) => {
+test('expanding the pane loads its lists, and the minute timer keeps them up to date', { options: { openPaneAutomatically: true } }, async ($, on) => {
   const { host, seat } = await startOnDesktopWith($, on, APP)
   const ui = await $.ui.mount({ ...WIDGET, surface: 'desktop' })
   await host.clock.advance(1)
@@ -369,7 +467,7 @@ test('expanding the pane loads its lists, and the minute timer keeps them up to 
   await ui.unmount()
 })
 
-test('the minute timer first runs at a moment of its own, within the first minute', async ($, on) => {
+test('the minute timer first runs at a moment of its own, within the first minute', { options: { openPaneAutomatically: true } }, async ($, on) => {
   const { host } = await startOnDesktopWith($, on, APP)
   host.calls.length = 0
   await host.clock.advance(4_990)
@@ -398,7 +496,7 @@ test('a drawing that takes long does not lose the load it started', async ($, on
   await ui.unmount()
 })
 
-test('a change made while the pane loads is loaded behind it', async ($, on) => {
+test('a change made while the pane loads is loaded behind it', { options: { openPaneAutomatically: true } }, async ($, on) => {
   const { host } = await startOnDesktopWith($, on, APP)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await ui.press({ key: 'refresh' })
