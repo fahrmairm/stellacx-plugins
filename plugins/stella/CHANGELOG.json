@@ -1,6 +1,15 @@
 {
   "versions": [
     {
+      "version": "0.7.16",
+      "id": "STE-7746",
+      "date": "2026-12-31",
+      "changes": [
+        "`create_solution` is retired: it creates nothing and names the call to use instead, `add_solution` or `create_task(is_draft=true)`.",
+        "`create_task(is_draft=true)` takes an `external_ref`, so importing the same solution twice makes no duplicate."
+      ]
+    },
+    {
       "version": "0.7.15",
       "id": "epic-slot-free-once-live",
       "date": "2026-12-30",

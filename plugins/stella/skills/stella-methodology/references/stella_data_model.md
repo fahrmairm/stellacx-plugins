@@ -330,9 +330,9 @@ def rating(self):
 - One-to-Many: `solution_type` → SolutionType
 - One-to-Many: `status` → SolutionStatus
 - Many-to-Many: `opportunities` → Opportunity
-- Many-to-Many: `insights` → Insight (MCP: `insight_slugs` / `add_insight_slugs` / `remove_insight_slugs` on `create_solution` / `update_solution`)
+- Many-to-Many: `insights` → Insight (MCP: `insight_slugs` / `add_insight_slugs` / `remove_insight_slugs` on `update_solution`)
 - Self-referential M2M: `related_solutions` → Solution
-- Generic reverse: `tasks` ← Task (primary link: one object, goal, feedback, opportunity, solution, ...) and `task_links` ← TaskLink (additional links), so one task can sit on several opportunities and solutions (MCP: `task_slugs` on create, `add_task_slugs` / `remove_task_slugs` on update; `update_task(content_type=...)` moves the primary link)
+- Generic reverse: `tasks` ← Task (primary link: one object, goal, feedback, opportunity, solution, ...) and `task_links` ← TaskLink (additional links), so one task can sit on several opportunities and solutions (MCP: `task_slugs` on `create_opportunity`, `add_task_slugs` / `remove_task_slugs` on update; `update_task(content_type=...)` moves the primary link)
 
 **Permissions**: Inherits from `PosixPermissionMixin`
 
