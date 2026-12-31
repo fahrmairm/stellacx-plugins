@@ -5,7 +5,7 @@
 This reference explains the concepts. The step-by-step procedure (register, open the window, record readings, decide) is the `verified-improvement-loop` skill; the tool calls are in the `stella-mcp` skill. Experiments sit in the funnel without a new entity: complexity is a first-class cost, and every new concept must earn its place.
 
 **Claims, tests and metrics each have one home:**
-- **Claims** live in the funnel. Insights claim something about the customer (observation or hypothesis). Opportunities claim a problem is worth solving now. Proposed solutions claim a change will move the outcome. Each layer has its own method (evidence, "How might we", DVF).
+- **Claims** live in the funnel. Insights claim something about the customer (observation or hypothesis). Opportunities claim a problem is worth solving now. Proposed solutions claim a change will move the outcome. Each layer has its own method (evidence, "How might we", the four questions of the check).
 - **Tests** live in experiments. An experiment is not a claim and not an insight type. It is the procedure that turns a claim into evidence: one hypothesis, one primary metric, a baseline, a target, a kill threshold, guardrails and a decide-by date, then a result and a verdict.
 - **Metric definitions** live once, with goals and key results (the outcome; `outcome` key results are lagging, `process` key results are leading) and with Metrics (the measured series). Experiments reference them; they never redefine them. This follows Goal-Question-Metric: the goal says why, the hypothesis is the question, the metric answers it.
 
@@ -91,6 +91,6 @@ Stella **nudges, never refuses**: `create_task`, `update_task` and `experiment_s
 4. **Keeping** a killed feature, or a neutral one beyond rule 3, always needs a new hypothesis with its own thresholds, never a re-label of the old block.
 5. The **learning survives**: verdict plus a one-line learning go onto the tested insight as evidence (positive if supported, negative if refuted) and as a task comment. A changed plan gets a Decision.
 
-**Mapping to validation levels:** Levels 1-2 (evidence, DVF) need no experiment. Levels 3-5 (prototype and test, pilot / A/B test, post-launch measurement) are experiments.
+**Mapping to validation levels:** Levels 1-2 (evidence, the check) need no experiment. Levels 3-5 (prototype and test, pilot / A/B test, post-launch measurement) are experiments.
 
 **Mapping to frameworks:** Opportunity Solution Tree (outcome on top, experiments test assumptions, not whole solutions); Strategyzer Test Card ("We believe / To verify that, we will / And measure / We are right if") for registration and Learning Card for the verdict; online controlled experiments (one overall evaluation criterion decided up front, plus guardrail metrics).

@@ -179,7 +179,7 @@ Project: Your specific journey mapping initiative
 **Step 6: Propose Solutions**
 - For high-priority opportunities, brainstorm solutions
 - Propose each as a draft task on the opportunity, and mark alternatives as rivals
-- Check each: does it hold up (DVF), how big is it, which share of the value does it capture
+- Check each: answer the four questions, give one advice, name what is still open, how big is it, which share of the value does it capture
 - Decide once on the opportunity which one to build
 
 **Step 7: Track Implementation**

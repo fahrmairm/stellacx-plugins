@@ -414,7 +414,7 @@ Feature: Dark Mode
 
 **Solution**:
 - Validate desirability before building
-- Use DVF framework (check Desirability score)
+- Ask of each solution what gets better for the customer, and what doing nothing would cost
 - Stick to customer needs, not industry hype
 
 ### Pitfall 3: Ignoring Effort
@@ -620,4 +620,4 @@ Before finalizing priorities, ask:
 - **Eisenhower**: For time-sensitive, urgent/important decisions
 - **Weighted Scoring**: For multi-criteria, custom prioritization
 
-For methodology guidance on creating and evaluating opportunities, see the main stella-methodology skill. For DVF framework details, see `dvf_framework.md`; for value in money and payback, `value_and_roi.md`.
+For methodology guidance on creating and evaluating opportunities, see the main stella-methodology skill. For the DVF scores of older records, see `dvf_framework.md`; for value in money and payback, `value_and_roi.md`.

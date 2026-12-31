@@ -86,7 +86,7 @@ When receiving the chosen task:
 
 ### Before Handoff
 - Ensure solution direction is clear and defensible
-- Weigh the check: desirability, viability, feasibility, size and captured share
+- Weigh the check: the four answers, the advice, the open questions, size and captured share
 - Define scope boundaries (what's in, what's out)
 - Write acceptance criteria
 

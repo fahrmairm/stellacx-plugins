@@ -1,5 +1,7 @@
 # DVF Framework Reference
 
+> **Only for reading old scores.** New solutions are not rated with DVF. Their check answers four questions and ends with one advice (`idea_flow.md` "Proposing, checking and choosing solutions"). This page explains the scores that older `Solution` records carry.
+
 This document provides detailed guidance on the Desirability-Viability-Feasibility (DVF) framework for evaluating solutions in stella.
 
 ## Overview
@@ -8,7 +10,7 @@ The DVF framework evaluates proposed solutions across three critical dimensions 
 
 **Origin**: DVF framework comes from IDEO's human-centered design methodology, balancing innovation with pragmatism.
 
-**Purpose in Stella**: DVF is a thinking aid for comparing the proposed solutions of one opportunity and finding the weak side of each (0.0-1.0 scale). It is no calculation of value: what a solution captures, costs and pays back is estimated with the method in `value_and_roi.md`.
+**Purpose in Stella**: DVF was used to compare the solutions of one opportunity and find the weak side of each (0.0-1.0 scale); older `Solution` records keep those scores. It is no calculation of value: what a solution captures, costs and pays back is estimated with the method in `value_and_roi.md`.
 
 **Three Dimensions:**
 1. **Desirability**: Do customers want this?
@@ -501,15 +503,8 @@ When DVF doesn't fit your context, consider these alternatives:
 
 ## Using DVF in Stella
 
-A solution is proposed as a draft task or epic on its opportunity, and its check holds the result of the DVF thinking:
+A solution proposed today has no DVF scores and its check asks for none.
 
-| Dimension | Where it goes in the check (`decision_check`) |
-|---|---|
-| Desirability | `verdict`, and the evidence in `speaks_for` / `speaks_against` |
-| Viability | the captured share (`shares`) with its reason; Stella computes value, cost and payback |
-| Feasibility | `size`, and technical risks in `speaks_against` |
-
-- A draft has no fields for the three scores. Name the weakest dimension in the check's `summary`: one weak side matters more than the average.
 - Older `Solution` records store the scores (`rating_desirability_score`, `rating_viability_score`, `rating_feasibility_score`) and show their average as the rating. Read them as the judgement at that time.
 - New evidence before the decision changes the check. After the decision, leave it as it was: the outcome is recorded as the result and the realized value, not by re-scoring.
 
@@ -524,4 +519,4 @@ A solution is proposed as a draft task or epic on its opportunity, and its check
 5. **Iterate before the decision**: new evidence changes the check; afterwards the result is recorded, not a new score
 6. **Alternatives Exist**: DVF isn't always the right framework (see RICE, MoSCoW, Kano)
 
-For applying DVF to stella solution evaluation, see the main stella-methodology skill. For ranking opportunities, see `prioritization_matrices.md`; for value, cost and payback, `value_and_roi.md`.
+For how a solution is checked today, see the main stella-methodology skill. For ranking opportunities, see `prioritization_matrices.md`; for value, cost and payback, `value_and_roi.md`.

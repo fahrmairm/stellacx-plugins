@@ -150,9 +150,16 @@ add_solution(project_key="STE", slug="STE-50", title="Quick-start wizard",
 create_task(project_key="STE", title="Setup by importing a template", is_draft=True,
             content_type="opportunity", content_slug="STE-50", rival_slugs=["STE-51"])  # -> STE-52
 
-# 4a. Check each: does it hold up, how big is it, which share of the value does it capture
+# 4a. Check each: four answers and one advice, how big is it, which share of the value does it capture
 update_task(project_key="STE", slug="STE-51", decision_check={
     "verdict": "holds_up", "summary": "Most drop-offs are in steps 3 to 6, which it removes",
+    "answers": {
+        "gain": "Setup takes minutes instead of an hour. Importing old data stays manual; the template import would solve that too",
+        "cost": "About a week, nothing extra to run. The template import costs twice as much",
+        "fail": "The defaults may not fit. Cheapest test: five new teams on a clickable page",
+        "undo": "Yes, the old setup stays reachable"},
+    "advice": "build", "risk": "Defaults that do not fit send teams back to support",
+    "still_open": ["The draft has no acceptance criteria"],
     "speaks_for": ["5 of 8 reviews name the number of steps"], "speaks_against": ["Defaults do not fit every team"],
     "ui_change": True, "size": "M",
     "shares": [{"opportunity_slug": "STE-50", "low": 0.3, "mid": 0.5, "high": 0.7, "reason": "Assumed: half of the tickets are about these steps"}]

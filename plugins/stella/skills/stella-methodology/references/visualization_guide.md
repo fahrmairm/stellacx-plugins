@@ -94,7 +94,7 @@ Row 10: Solutions
 
 8. **Solutions**: Solution cards
    - Use: Show technical solutions linked to interactions (via insights → opportunities)
-   - Format: Card with title, DVF rating
+   - Format: Card with title, advice and size
    - Click: Navigate to solution detail
 
 **Special Render Rows**:

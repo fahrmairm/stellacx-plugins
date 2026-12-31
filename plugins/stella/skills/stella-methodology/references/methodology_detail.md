@@ -142,16 +142,18 @@ This section outlines the step-by-step process for using customer journey mappin
   - AI chatbot
   - Better information architecture
 
-**Step 2: Evaluate Desirability, Viability, Feasibility (DVF)**
-- **Desirability** (0.0-1.0): Do customers want this? Will it solve their problem?
-  - Evidence: User research, feedback, surveys
-- **Viability** (0.0-1.0): Is it economically sustainable? Aligned with business model?
-  - Consider: Cost, revenue model, strategic fit
-- **Feasibility** (0.0-1.0): Can we build it? Do we have skills/resources/time?
-  - Consider: Technical complexity, team skills, dependencies
+**Step 2: Answer Four Questions**
+
+One or two sentences each, compared with the other solutions and with doing nothing. "We don't know" is a valid answer. A small solution that is easy to take back needs one line per question.
+- What gets better, and what stays unsolved?
+- What does it cost to build and keep running?
+- What is most likely to make it fail, and what is the cheapest way to find out?
+- Can we take it back?
+
+Give no scores. End with one advice: build it, try it small first, or not now.
 
 **Step 3: Check Each Solution**
-- Record on the draft whether it holds up, what speaks for and against it, its size (XS–XXL) and the share of the opportunity's value it captures; Stella computes cost and payback from them (`value_and_roi.md`)
+- Record on the draft whether it holds up, the four answers, the advice, the risk, the open questions, what speaks for and against it, its size (XS–XXL) and the share of the opportunity's value it captures; Stella computes cost and payback from them (`value_and_roi.md`)
 - Consider: Technical challenges, integration points, testing requirements
 
 **Step 4: Keep the Traceability**
@@ -160,8 +162,8 @@ This section outlines the step-by-step process for using customer journey mappin
 
 **Step 5: Decide Once per Opportunity**
 - A person chooses among all proposed solutions in one decision: build one or several, not now, or close. The rivals of a chosen one close with it; the others stay drafts for "Later" unless the person says no to them.
-- A solution that is weak on one DVF side needs a redesign or is not chosen, however good its average is.
-- **Strategic fit is not decided here.** It is screened *upstream* at the opportunity layer (see below). Its solutions are proposed and checked once the problem is approved; DVF measures execution merit, not strategic priority.
+- The advice is no decision: a person may choose against it.
+- **Strategic fit is not decided here.** It is screened *upstream* at the opportunity layer (see below). Its solutions are proposed and checked once the problem is approved; the check judges the solution, not strategic priority.
 - There is deliberately **no "defer" status** for a solution: "not now" is an answer of the decision on the opportunity. For how "do it later", deferral, and blocking work without one, see `decisions_and_deferral.md`.
 
 **Deliverable**: One decision on the opportunity, with the chosen task or epic, the estimate behind it and the measure that will show that the problem is solved.
@@ -175,7 +177,7 @@ Solution validation follows progressive levels of confidence, drawing from class
 | Level | Method | Input | Confidence |
 |-------|--------|-------|------------|
 | **1. Evidence-Based** | Signal analysis | Insights, sources, personas | Low-Medium |
-| **2. Check of the solution** | Expert evaluation (DVF) | Verdict, size, captured share | Medium |
+| **2. Check of the solution** | Four answers and an advice | Verdict, advice, size, captured share | Medium |
 | **3. Prototype & Test** | User testing | Prototype feedback, usability results | Medium-High |
 | **4. Pilot / A/B Test** | Controlled experiment | Analytics, conversion, retention metrics | High |
 | **5. Post-Launch** | Production measurement | Real CX metrics vs original pain points | Very High |
@@ -196,9 +198,9 @@ The cheapest form of validation. "Is there enough signal that this problem is re
 
 #### Check of the solution (Level 2)
 
-Expert judgment on desirability, viability, and feasibility, recorded as the check on the draft task: verdict, what speaks for and against, size and captured share.
+Four plain questions, answered as the check on the draft task: verdict, answers, advice, open questions, what speaks for and against, size and captured share.
 
-**Relationship to validation**: The check informs the decision but doesn't replace evidence-based validation. High DVF with low evidence = risky. High evidence with low DVF = correctly deprioritized.
+**Relationship to validation**: The check informs the decision but doesn't replace evidence-based validation. A convincing answer that rests on little evidence is an open question: name it as one, and prefer to try it small first.
 
 #### Prototype & Test (Level 3)
 

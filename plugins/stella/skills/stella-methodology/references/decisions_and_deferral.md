@@ -30,6 +30,8 @@ Where the text says "approved solution", read "chosen task" for new solutions; f
 
 A flat "later" bucket that mixes these loses signal: "not now" is a stable, rankable backlog item, while "not here" has *no stable rank* because its position is purely a function of the current strategy.
 
+> **DVF below** means the scores of older `Solution` records. A solution proposed today is checked with four questions and an advice instead; what this section says about strategic fit holds for that check too.
+
 **Strategic fit is an opportunity-level gate, not a solution-level (DVF) concern.** This is the key structural decision and it matches stage-gate / portfolio literature: strategic fit is an early **screening** criterion applied at the **opportunity** layer (which already has its own `evaluating → approved → rejected` decision). DVF is downstream *solution-stage* evaluation of execution merit. Consequences:
 - **DVF stays goal-stable.** Desirability = customer merit; Feasibility = buildability; Viability = the *approach's* economics / business-model fit. None of the three encodes "is this problem strategically important right now" — that is the opportunity's job. A goal change therefore never forces a DVF re-score.
 - **No 4th DVF axis.** We considered promoting strategic fit to a fourth axis ("Alignment", DVFA) and rejected it: it would duplicate the strategic signal the opportunity already carries (**double encoding**) and bend an established framework. Strategy is encoded *before* DVF, in the opportunity.

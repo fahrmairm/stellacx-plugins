@@ -151,12 +151,15 @@ Why is workflow-based organization better?
 4. Improved search with natural language queries
 5. Video tutorials showing workflows
 
-**DVF Evaluation:**
-- Option 1 (AI chatbot): Desirability: 0.8, Viability: 0.6 (cost), Feasibility: 0.5 (complex)
-- Option 2 (Reorg docs): Desirability: 0.7, Viability: 0.9, Feasibility: 0.8
-- Option 3 (Contextual tips): Desirability: 0.9, Viability: 0.8, Feasibility: 0.9
-- Option 4 (Better search): Desirability: 0.8, Viability: 0.8, Feasibility: 0.7
-- Option 5 (Video tutorials): Desirability: 0.9, Viability: 0.7, Feasibility: 0.6
+**Check of each option** (two of the five; compared with each other and with doing nothing):
 
-**Decision**: Option 3 (Contextual tips) scores highest and addresses root cause (workflow-based help)
+| Question | Option 3 (contextual tips) | Option 1 (AI chatbot) |
+|---|---|---|
+| What gets better, what stays unsolved? | Help appears where people get stuck. Questions across several screens stay open | People can ask in their own words. The help texts behind it stay feature-centric |
+| Cost to build and run? | Small, no running cost | Large, plus a cost per question |
+| What could make it fail, cheapest way to find out? | Tips are ignored. Try it on one screen for a week | Wrong answers. Answer 20 real questions by hand first |
+| Can we take it back? | Yes, screen by screen | Yes, but users will miss it |
+| **Advice** | Build it | Not now |
+
+**Decision**: a person chooses Option 3 (contextual tips): it addresses the root cause (workflow-based help) at a small cost
 - AI chatbot may still be valuable, but not as MVP solution

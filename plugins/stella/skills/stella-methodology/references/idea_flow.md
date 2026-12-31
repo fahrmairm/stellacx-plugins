@@ -38,7 +38,7 @@ Decide first what you are filing (ADR 0008): file a task (`create_task(coding=tr
 Rules of the mapping:
 - Search before creating: a duplicate signal adds evidence to the existing insight, opportunity or task, and creates nothing new.
 - Keep the problem (insight, opportunity) separate from the proposal (the draft task). Use "5 Whys" to get from a requested feature to the need behind it.
-- An opportunity that names a change rather than a problem ("Edge-cache static assets", "Intent field on every call") is a solution. Turn it into one with `reframe_opportunity_as_solution(slug, problem_slug=... | problem_text=...)`. It creates a `Solution` record, the older kind (see "Older `Solution` records"): the solution takes the text, links and comments, the problem keeps the value scores, the original closes as reframed and its slug resolves to the solution. The validate task's triage does this itself when it finds a solution-shaped opportunity.
+- An opportunity that names a change rather than a problem ("Edge-cache static assets", "Intent field on every call") is a solution. Turn it into one with `reframe_opportunity_as_solution(slug, problem_slug=... | problem_text=...)`. It becomes a draft task on the problem: the draft takes the text, comments, attachments and size, the problem takes the value scores and the links (the draft's description names them), the original closes as reframed and its slug resolves to the draft. Then the problem is checked, unless it is decided already. The validate task's triage does this itself when it finds a solution-shaped opportunity, and goes on with the problem.
 - A known change goes straight to a task by the filing rule above, such as a real blocker a customer hit (linked to the feedback with `resolves_feedback_ids`). Everything you would want to know first whether it is worth doing goes through an opportunity first.
 
 ## The validate task
@@ -48,13 +48,13 @@ Every new opportunity gets a task "Validate: <title>" with the `validate` activi
 | Step | What happens | Who | Tool |
 |---|---|---|---|
 | **Triage** | shape (problem, solution or task; a shape stored at filing is used), size XS–XXL, customer and business value, confidence (0–1), reason; the scores go to the idea | agent (or a person) | `validation_record_triage` |
-| **Reframed** | a solution-shaped opportunity becomes a solution; the task follows the solution | automatic after triage | — |
+| **Reframed** | a solution-shaped opportunity becomes a draft on its problem; the task goes on with the problem at Evidence, with no confidence yet. It closes when the problem has a check of its own or is decided | automatic after triage | — |
 | **Retyped** | the idea is a task, not an idea (shape `task`): a coding task is filed, not dispatched, the idea closes as "Retyped" (status type `filed_as_task`; `custom_fields.filed_as_task` and `resolve_slug`'s `filed_as_task` name the task) and validation ends | automatic after triage | — |
 | **Evidence** | search insights, sources and metrics; link each one that bears on the idea with what it shows and the confidence it leaves | agent | `validation_link_evidence(kind=insight\|source\|metric\|reasoning, ...)` |
 | **Recommendation** | `go`, `needs_experiment`, `park` or `kill`, with the reason and a summary of the evidence; on an opportunity also whether the problem is real (`problem`), a fact that does not follow from the outcome; for `go` or `needs_experiment` on an opportunity of size M or larger, what it is worth is recorded first as value drivers | agent | `validation_recommend` |
 | **Needs decision** | the gate `validation_decision`: the task's owner or a project admin decides, for every size | person | `validation_decide`, or the task page |
 | **Waiting for experiment** | after `needs_experiment`: a theory insight and an "Experiment:" task with the approved block; the verdict brings the task back to Needs decision | — | the experiment's own tools |
-| **Proposing solutions** | after `go` on an opportunity: propose one or more solutions as draft tasks on it and check each: verdict, size and the share of the value it captures | agent | `add_solution`, then `update_task(decision_check={...})` |
+| **Proposing solutions** | after `go` on an opportunity: propose one or more solutions as draft tasks on it and check each: verdict, four answers, advice, open questions, size and the share of the value it captures | agent | `add_solution`, then `update_task(decision_check={...})` |
 | **Decided** | the problem's decision is applied: `go` (status of type approved), `park` (blocked) or `kill` (declined), each with a Decision. Which solution is built is decided on the opportunity (next section) | — | — |
 
 Rules:
@@ -68,7 +68,7 @@ Rules:
 A solution is a task or epic marked as a **draft** on its opportunity. The draft becomes the work once it is chosen, so nothing is copied from a proposal into a task.
 
 1. **Propose.** `add_solution` needs only a title. `create_task(is_draft=true, content_type="opportunity", content_slug=...)` also takes a description, an estimate and `rival_slugs`. A draft cannot be started, claimed or dispatched. Propose more than one where there is a real choice, and mark alternatives as rivals ("either this or that"); solutions that are no rivals can be combined.
-2. **Check each on the draft**, with `update_task(decision_check={...})`: the verdict (`holds_up`, `unclear`, `doubtful`, `refuted`), what speaks for and against it, the size, and the share of the opportunity's value it captures with the reason (`value_and_roi.md`). A person can start this check on the opportunity page ("Check this idea") once the problem is decided. The check informs the decision and never blocks it.
+2. **Check each on the draft**, with `update_task(decision_check={...})`: the verdict (`holds_up`, `unclear`, `doubtful`, `refuted`), the four answers (`gain`, `cost`, `fail`, `undo`; "we don't know" is valid), one advice (`build`, `small`, `not_now`), the risk in one line, the open questions (missing acceptance criteria among them), what speaks for and against it, the size, and the share of the opportunity's value it captures with the reason (`value_and_roi.md`). A person can start this check on the opportunity page ("Check this idea") once the problem is decided. The check informs the decision and never blocks it.
 3. **Decide once, on the opportunity.** A person chooses (`decide_opportunity`; an agent calls it only with a decision a person gave):
    - `build` with one or more solutions, and the measure that will show that the problem is solved (label, before, goal). A rival of a chosen solution closes as superseded. Every other one stays a draft for "Later": the opportunity does not wait for it, and a person can choose or decline it at any time. One closes as "Won't do" only when a person says no to it (`declined_slugs`). Stella keeps the estimated cost, value and payback.
    - `build` with two rivals and a test: both are built, an experiment compares them, and a person says which one stays (`settle_rival_test`).
@@ -76,7 +76,7 @@ A solution is a task or epic marked as a **draft** on its opportunity. The draft
 4. **Build.** The chosen draft goes on like any other task: it needs acceptance criteria, an estimate and an OK to start.
 5. **Answer the result.** Each task or epic is verified on its own. Once everything chosen is live, a person answers "Is the problem solved?" on the opportunity: yes closes it, no keeps it open for another solution and offers the "Later" ones as the next step. The realized value is recorded there too.
 
-**Older `Solution` records.** Solutions filed before drafts existed, or created by the reframe, are records of their own type: they may have a validate task of their own, and the work on a chosen one is a separate task linked to it. They appear as rows next to the drafts and are chosen in the same decision. Read and finish them as they are; do not file new ones.
+**Older `Solution` records.** Solutions filed before drafts existed, or created by a reframe before 30 Dec 2026, are records of their own type: they may have a validate task of their own, and the work on a chosen one is a separate task linked to it. They appear as rows next to the drafts and are chosen in the same decision. Read and finish them as they are; do not file new ones.
 
 ## Validating an idea in the session that explores it
 

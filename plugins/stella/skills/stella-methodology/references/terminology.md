@@ -275,7 +275,8 @@ From size M on, an opportunity also has a **potential**: what solving it is wort
 **In Stella** a solution is proposed as a **draft task or epic** on its opportunity. Nobody can start it until a person chooses it; then the same task is the work.
 
 **Terms:**
-- **Check**: whether the solution holds up, what speaks for and against it, its size and its captured share. Desirability, viability and feasibility (`dvf_framework.md`) are the questions behind it.
+- **Check**: whether the solution holds up, the four answers (what gets better, cost, what could make it fail, can we take it back), the advice, the open questions, what speaks for and against it, its size and its captured share.
+- **Advice**: how the check ends: build it, try it small first, or not now. It is no decision: a person chooses.
 - **Rivals**: solutions that are "either this or that". All others can be combined.
 - **Decision**: one per opportunity, over all its solutions: build, not now or close.
 - **Captured share**: the part of the opportunity's yearly value this solution gets.
