@@ -4,7 +4,7 @@
 
 **How it works today.** The rationale below was written when every solution was a `Solution` record with its own approval. Its conclusions still hold; three things are now done in one place, on the opportunity:
 
-- **One decision per opportunity** chooses among its proposed solutions, which are draft tasks or epics: `build`, `not_now` or `close` (`idea_flow.md`, "Proposing, checking and choosing solutions"). "Not now" parks the opportunity and leaves the solutions open.
+- **One decision per opportunity** chooses among its proposed solutions, which are draft tasks or epics: `build`, `not_now` or `close` (`idea_flow.md`, "Proposing, checking and choosing solutions"). "Not now" parks the opportunity and leaves the solutions open. Parking and closing need a reason (`note`).
 - **A solution waits with its opportunity.** A draft cannot be started, so nothing separate has to mark it as blocked. One that is not picked when others are chosen is "Later": this is read from the opportunity's decision and is no status of the solution. It closes as "Won't do" only when a person says no to it.
 - **The order of what waits** follows value and effort, from size M on the value per year and the payback (`value_and_roi.md`), and people can rank the roadmap by hand.
 

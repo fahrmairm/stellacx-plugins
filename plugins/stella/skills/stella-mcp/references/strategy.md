@@ -220,6 +220,7 @@ One call sets everything: an unknown status, insight, journey, source or task sl
 |-----------|------|-------------|
 | title, summary, description | str | Basic fields |
 | status | str | OpportunityStatus name |
+| status_reason | str | Required when `status` parks or declines the opportunity: one sentence that says why. Refused otherwise |
 | opportunity_type | str | OpportunityType name |
 | value_customer_score | float | Customer value score |
 | value_business_score | float | Business value score |
@@ -313,7 +314,7 @@ The one decision over an opportunity's solutions. It is a person's: call it only
 - `build` chooses `chosen_slugs`. A draft loses its marker and goes on as a normal task. A rival of a chosen one closes as superseded. Every other solution is postponed: its `outcome` is `later`, the answer names it in `recorded.later`, nobody can start it, and a later call can choose or decline it. `measure` (`{"label", "before", "goal", "metric_slug"}`) says how you will know that the problem is solved. The estimated cost, value and payback are kept as `decision.estimate`; missing figures and running checks never block it.
 - Two rivals can only be chosen together for a test: pass both in `test_slugs`. Both are built, and Stella files one experiment task per group (`decision.tests`; complete its registration with `update_task`).
 - `declined_slugs` closes the named solutions as "Won't do" with `reasons[slug]` or `note`, with any outcome. Name only those the person said no to. `outcome="decline"` does only that and leaves the last decision as it is.
-- `not_now` parks the opportunity and leaves its solutions open. `close` declines it and closes them, the postponed ones too.
+- `not_now` parks the opportunity and leaves its solutions open. `close` declines it and closes them, the postponed ones too. Both need `note`: one sentence that says why.
 
 `update_task(slug=<draft>, is_draft=false, decision_reason=...)` chooses a single draft too, but then no estimate is kept. `cancel_task(slug=<draft>, reason="declined")` rejects one.
 

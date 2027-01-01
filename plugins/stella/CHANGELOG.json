@@ -1,6 +1,22 @@
 {
   "versions": [
     {
+      "version": "0.7.18",
+      "id": "STE-7792",
+      "date": "2027-01-01",
+      "changes": [
+        "Parking or closing an opportunity needs a reason: `decide_opportunity` refuses `not_now` and `close` without `note`, and `update_opportunity` a parked or declined `status` without `status_reason`."
+      ]
+    },
+    {
+      "version": "0.7.17",
+      "id": "STE-7760",
+      "date": "2027-01-01",
+      "changes": [
+        "`submit_pr_for_review` is gone together with the retired `implement_solution` activity: report a pull request with `update_task(pr_url=…)` or `agent_record_pr`, and Stella opens the code review itself in a project that switched it on. A finished `implement_solution` task stays readable, but it cannot be dispatched, claimed, retried or reopened; file a new task on `implement`."
+      ]
+    },
+    {
       "version": "0.7.16",
       "id": "STE-7746",
       "date": "2026-12-31",

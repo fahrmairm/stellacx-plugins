@@ -72,7 +72,7 @@ A solution is a task or epic marked as a **draft** on its opportunity. The draft
 3. **Decide once, on the opportunity.** A person chooses (`decide_opportunity`; an agent calls it only with a decision a person gave):
    - `build` with one or more solutions, and the measure that will show that the problem is solved (label, before, goal). A rival of a chosen solution closes as superseded. Every other one stays a draft for "Later": the opportunity does not wait for it, and a person can choose or decline it at any time. One closes as "Won't do" only when a person says no to it (`declined_slugs`). Stella keeps the estimated cost, value and payback.
    - `build` with two rivals and a test: both are built, an experiment compares them, and a person says which one stays (`settle_rival_test`).
-   - `not_now` parks the opportunity and leaves its solutions open. `close` declines it with its solutions.
+   - `not_now` parks the opportunity and leaves its solutions open. `close` declines it with its solutions. Both need the person's reason (`note`).
 4. **Build.** The chosen draft goes on like any other task: it needs acceptance criteria, an estimate and an OK to start.
 5. **Answer the result.** Each task or epic is verified on its own. Once everything chosen is live, a person answers "Is the problem solved?" on the opportunity: yes closes it, no keeps it open for another solution and offers the "Later" ones as the next step. The realized value is recorded there too.
 
