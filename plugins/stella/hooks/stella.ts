@@ -312,8 +312,12 @@ export async function isSessionDue($: EngineInterface): Promise<boolean> {
   if ((await read($, project)) !== null) {
     return false
   }
-  const pause = Math.min(ROW_REFRESH_MS, REFRESH_MS * 2 ** Math.max(0, failures - 1))
-  return triedAt.session === undefined || (await $.clock.now()) - triedAt.session >= pause
+  return triedAt.session === undefined || (await $.clock.now()) - triedAt.session >= pauseAfter(failures)
+}
+
+/** How long to wait after that many failed tries in a row: 1, 2, 4, then always 5 minutes. */
+export function pauseAfter(failed: number): number {
+  return Math.min(ROW_REFRESH_MS, REFRESH_MS * 2 ** Math.max(0, failed - 1))
 }
 
 /** How long to wait for a drawing that still runs before its load is tried again. */

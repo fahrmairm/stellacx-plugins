@@ -1,6 +1,6 @@
 import type { EngineInterface, Register } from 'claude-code'
 
-import { checkComments, checkpoint } from './comments'
+import { checkComments, checkCommentsIfDue, checkpoint } from './comments'
 import {
   adoptTask,
   belongsToStella,
@@ -148,7 +148,7 @@ export const register: Register = (on, options) => {
     void checkForUpdate($)
     everyMinute($, () => {
       void refreshWhatShows($)
-      void checkComments($) // With the pane closed too: the session needs to hear about comments.
+      void checkCommentsIfDue($) // With the pane closed too: the session needs to hear about comments.
     })
     return next(e)
   })

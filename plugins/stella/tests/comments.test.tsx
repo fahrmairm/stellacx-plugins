@@ -37,10 +37,14 @@ function fakeHost(on: On) {
   const toasts: string[] = []
   mock.store(on)
   const clock = mock.clock(on)
+  const server = { isDown: false }
   on('mcp.call', (_$, e) => {
     let result: unknown = {}
     if (e.tool === 'list_comments') {
       listed.push(e.args)
+      if (server.isDown) {
+        return { value: { content: [{ type: 'text', text: 'Authentication required' }], isError: true } }
+      }
       const comments = pending.splice(0)
       for (const thread of comments) {
         for (const item of [thread, ...((thread.replies as Args[]) ?? [])]) {
@@ -90,7 +94,7 @@ function fakeHost(on: On) {
     }
     return { result: {} }
   })
-  return { pending, listed, notices, toasts, clock }
+  return { pending, listed, notices, toasts, clock, server }
 }
 
 /** Opens the session on STE-7 through the "Open in…" prompt's marker. */
@@ -181,4 +185,39 @@ test('reading the comments clears the checkpoint, the session’s own comment is
   await host.clock.advance(60_000)
   expect(host.notices.length).toBe(2)
   expect(host.notices[1]).toContain('a new comment on STE-7 (latest: Dev (person)')
+})
+
+test('the poll asks ever less often while it fails, and every minute again once it works', async ($, on) => {
+  const host = fakeHost(on)
+  await openOnTask($, host)
+
+  host.server.isDown = true
+  host.listed.length = 0
+  await host.clock.advance(60_000)
+  expect(host.listed.length).toBe(1)
+
+  // Failing on, it asks after 1, 2 and 4 minutes, then every 5: five more times in 20 minutes, not 20.
+  host.listed.length = 0
+  await host.clock.advance(1_200_000)
+  expect(host.listed.length).toBe(5)
+
+  host.server.isDown = false
+  host.pending.push(comment(1))
+  await host.clock.advance(300_000)
+  expect(host.notices.length).toBe(1)
+  host.listed.length = 0
+  await host.clock.advance(300_000)
+  expect(host.listed.length).toBe(5)
+})
+
+test('a checkpoint asks at once, also while the poll pauses after failures', async ($, on) => {
+  const host = fakeHost(on)
+  await openOnTask($, host)
+  host.server.isDown = true
+  await host.clock.advance(600_000)
+
+  host.server.isDown = false
+  host.pending.push(comment(1))
+  const refused = (await $.tool.call({ tool: 'ExitPlanMode' })) as { deny?: string }
+  expect(refused.deny).toContain('an unread comment')
 })

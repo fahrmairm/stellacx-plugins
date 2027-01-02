@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { CommentWatch } from '../types'
-import { call, projectOfSlug, sessionTask } from './stella'
+import { call, pauseAfter, projectOfSlug, sessionTask } from './stella'
 
 /**
  * Tells the session about new comments on its task (STE-2154): people and review automations
@@ -77,6 +77,9 @@ function noticeText(slug: string, fresh: Comment[], isFirst: boolean): string {
 }
 
 let inFlight: Promise<number> | null = null
+/** How many checks failed in a row (signed out, Stella restarting), and when the last one did. */
+let failures = 0
+let failedAt = 0
 
 /**
  * Polls this session's task for comments newer than the last poll and tells the session about the
@@ -88,6 +91,18 @@ export function checkComments($: EngineInterface): Promise<number> {
     inFlight = null
   })
   return inFlight
+}
+
+/**
+ * The timer's check: every minute while it works, ever less often while it fails. Every open session
+ * runs it, and signed out they sent Stella a thousand refused calls an hour (STE-7895). A checkpoint
+ * or a new task calls `checkComments`, which always asks.
+ */
+export async function checkCommentsIfDue($: EngineInterface): Promise<void> {
+  if (failures && (await $.clock.now()) - failedAt < pauseAfter(failures)) {
+    return
+  }
+  await checkComments($)
 }
 
 async function poll($: EngineInterface): Promise<number> {
@@ -103,7 +118,10 @@ async function poll($: EngineInterface): Promise<number> {
   let listed: Listed
   try {
     listed = await call<Listed>($, 'list_comments', args)
+    failures = 0
   } catch {
+    failures += 1
+    failedAt = await $.clock.now()
     return watch.unread // Offline or signed out: the pane shows that; keep what we knew.
   }
   const unreadIds = new Set(listed.unread_comments?.ids ?? [])

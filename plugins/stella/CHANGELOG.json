@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "0.7.19",
+      "id": "STE-7895",
+      "date": "2027-01-02",
+      "changes": [
+        "While you are signed out of Stella or it cannot be reached, a session checks its task for comments less and less often, up to every 5 minutes, instead of every minute."
+      ]
+    },
+    {
       "version": "0.7.18",
       "id": "STE-7792",
       "date": "2027-01-01",
