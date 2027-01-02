@@ -279,7 +279,7 @@ def value(self):
 
 ### Proposed solution (a draft task)
 
-A solution is proposed as a **task or epic with `is_draft` set**, linked to its opportunity. Its check, rivals and outcome are in the task's `decision`, its size in `estimate`, its captured share per opportunity in `SolutionCapture` and its yearly running cost in `SolutionRunningCost`. Choosing it clears the marker, and the same task is the work.
+A solution is proposed as a **task or epic with `is_draft` set**, linked to its opportunity. Its check, rivals and outcome are in the task's `decision`, its size in `estimate`, its captured share per opportunity in `SolutionCapture` and its yearly running cost in `SolutionRunningCost`. `covers` names the insights, touchpoints and journey steps of the opportunity it solves (`add_solution(covers=...)`, `update_task(covers=...)`); empty means nobody narrowed it down. Choosing it clears the marker, and the same task is the work.
 
 ### Solution (older record)
 

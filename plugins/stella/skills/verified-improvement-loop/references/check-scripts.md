@@ -49,13 +49,14 @@ What Stella does with it:
 | Script result | Wake | What happens |
 |---|---|---|
 | `pass` | daily / deploy | reading recorded, run ends |
-| `pass` | window end | reading recorded, outcome `verified`, run ends |
+| `pass` | window end, the window measured everything required and nothing failed | reading recorded, outcome `verified`, run ends |
+| `pass` | window end, otherwise | reading recorded, the agent gets the open points |
 | `fail`, no `kill` | daily / deploy | reading recorded, run ends (the next wake reads again) |
 | `fail` + `kill` | any | reading recorded, outcome `reverting` with the kill's verdict, run ends |
 | `fail`, no `kill` | window end | reading recorded, the agent decides |
 | `escalate`, a crash, a non-zero exit, a timeout, output that is not this JSON, a refused reading or outcome | any | the agent takes over |
 
-Only a `pass` with a recorded reading that measured the primary can verify a task. A product experiment's wake only records: its window end and a kill go to the agent.
+Only a `pass` that the readings of the window bear out can verify a task: the primary and every required guardrail (all but `"optional": true` and release health) have a number, no guardrail is broken and the undo line is not crossed. So print every guardrail the script can read, and print `escalate` when it could not read one. What the agent leaves open is asked of a person. A product experiment's wake only records: its window end and a kill go to the agent.
 
 ## A one-time probe
 

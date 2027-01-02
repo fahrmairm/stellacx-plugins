@@ -1,11 +1,43 @@
 {
   "versions": [
     {
-      "version": "0.7.19",
+      "version": "0.7.23",
+      "id": "STE-7932",
+      "date": "2027-01-02",
+      "changes": [
+        "New skill design-rounds: say \"design rounds\" and the agent agrees a brief with you, then improves a clickable prototype over several rounds on its own. A fresh first-time user and a fresh reviewer test each version, and you get a proposed prototype with the decisions only you can make."
+      ]
+    },
+    {
+      "version": "0.7.22",
+      "id": "STE-7927",
+      "date": "2027-01-02",
+      "changes": [
+        "A check script's `pass` at the end of a window verifies the task only when every required number was read and holds. Otherwise the agent gets the open points, and a person is asked if it leaves them open."
+      ]
+    },
+    {
+      "version": "0.7.21",
       "id": "STE-7895",
       "date": "2027-01-02",
       "changes": [
         "While you are signed out of Stella or it cannot be reached, a session checks its task for comments less and less often, up to every 5 minutes, instead of every minute."
+      ]
+    },
+    {
+      "version": "0.7.20",
+      "id": "STE-7891",
+      "date": "2027-01-02",
+      "changes": [
+        "A proposed solution can say which insights, touchpoints and journey steps of its opportunity it covers: pass covers to add_solution or update_task, and read it back in get_task and get_opportunity."
+      ]
+    },
+    {
+      "version": "0.7.19",
+      "id": "STE-7883",
+      "date": "2027-01-02",
+      "changes": [
+        "An old solution that moved to a draft task can no longer be changed, linked or commented on. `update_solution` and the other tools refuse it and name the draft to change instead; `get_solution` shows it as `moved_to`."
       ]
     },
     {
